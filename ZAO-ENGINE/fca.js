@@ -11,7 +11,10 @@
  *   - 3-minute login timeout guard
  */
 
-const { login: _loginFCA } = require("@eryxenxdev/fca-v2");
+// Resolve the driver only during a real login. Helpers never initialize a second FCA client.
+function _loginFCA(...args) {
+  return require("@eryxenxdev/fca-v2").login(...args);
+}
 
 const UA_POOL = [
   "Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
@@ -120,15 +123,16 @@ async function simulateTyping(api, threadID, ms) {
 }
 
 function buildReplyHelper(api, event) {
+  const destination = event.e2ee ? event.chatJid : event.threadID;
   return {
     reply:  async (msg, cb) => {
       const delay = calcTypingDelay(typeof msg === "string" ? msg : msg?.body || "");
-      await simulateTyping(api, event.threadID, delay);
-      return api.sendMessage(msg, event.threadID, cb);
+      if (!event.e2ee) await simulateTyping(api, event.threadID, delay);
+      return api.sendMessage(msg, destination, cb);
     },
     unsend: (mid, cb) => { try { api.unsendMessage(mid || event.messageID, cb); } catch (_) {} },
     react:  (emoji, mid) => { try { api.setMessageReaction(emoji, mid || event.messageID, () => {}, true); } catch (_) {} },
-    send:   (msg, tid, cb) => api.sendMessage(msg, tid || event.threadID, cb),
+    send:   (msg, tid, cb) => api.sendMessage(msg, tid || destination, cb),
   };
 }
 
@@ -172,7 +176,7 @@ function decorateApi(api) {
   api.getUID = api.getUID || (() => api.getCurrentUserID());
   api.sendMessageHuman = async (msg, tid, cb) => {
     const delay = calcTypingDelay(typeof msg === "string" ? msg : msg?.body || "");
-    await simulateTyping(api, tid, delay);
+    if (!api.messenger?.wantsEncrypted(msg, tid)) await simulateTyping(api, tid, delay);
     return api.sendMessage(msg, tid, cb);
   };
   api.buildReplyHelper = (event) => buildReplyHelper(api, event);

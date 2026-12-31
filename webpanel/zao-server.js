@@ -5899,6 +5899,24 @@ function renderProtection(d){
     ['رسائل اليوم',fmt(as.dailyStats?.sent)],
   ],badge(cb.tripped?'مُفعَّل':'سليم',cb.tripped?'var(--red)':'var(--green)')));
 
+  const m=d.messenger;
+  if(m){
+    const states={idle:'بانتظار التشغيل',loading:'تحميل المكتبة',device:'ملف الجهاز',
+      session:'جلسة ماسنجر',registration:'ربط الجهاز',connecting:'جارٍ الاتصال',
+      connected:'متصل',reconnecting:'إعادة الاتصال',closed:'متوقف',
+      disabled:'معطّل',unavailable:'غير متاح',account:'بيانات الحساب',
+      transport:'الاتصال',dispatch:'توجيه الرسائل',
+      'recipient session unavailable':'جلسة المستلم غير متاحة',
+      'operation failed or unsupported':'تعذّر تنفيذ العملية'};
+    cards.push(makeCard('تشفير ماسنجر (E2EE)','🔐',[
+      ['اتصال الجهاز',states[m.state]||'—'],
+      ['الإطارات الواردة',fmt(m.frames)],
+      ['الرسائل المفكوكة',fmt(m.received)],
+      ['عمليات الإرسال',''+fmt(m.submitted),'لا تؤكد وصول الرسالة'],
+      ['آخر مشكلة',states[m.lastError]||'—']
+    ],badge(m.e2eeReady?'جاهز':'التشفير غير مؤكّد',m.e2eeReady?'var(--green)':'var(--yellow)')));
+  }
+
   // MQTT Health
   const mh=d.mqttHealth||{};
   cards.push(makeCard('صحة MQTT','📡',[

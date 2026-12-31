@@ -4,6 +4,7 @@ const { writeFileSync, existsSync, readFileSync } = require("fs");
 const { join }  = require("path");
 const { loginAsync, normalizeLoginOptions } = require("../fcaClient");
 const parseAppState  = require("../login/parseAppState");
+const { workerTiers } = require("../login/workerTiers");
 const { patchCookieApi } = require("../zaoCookiePatcher");
 // [FIX Djamel] — atomic writes for cookie state files. Without this a
 // SIGKILL during the initial saveState would leave both the main and
@@ -30,6 +31,7 @@ function readPersistedTier() {
 }
 
 function writePersistedTier(tier) {
+  if (process.env.BOT_TIER) return;
   try {
     require("fs-extra").ensureDirSync(require("path").dirname(TIER_PERSIST_FILE));
     atomicWriteFileSync(TIER_PERSIST_FILE, JSON.stringify({ tier, ts: new Date().toISOString() }, null, 2), "utf-8");
@@ -127,7 +129,7 @@ module.exports = async function multiAccountLogin({ FCAOption = {} } = {}) {
   // On crash+restart the watchdog restores Tier 1 cookies, but if the active
   // tier at crash time was 2 or 3 we start there to avoid re-triggering with
   // a known-restricted Tier 1 account.
-  const persistedTier = readPersistedTier();
+  const persistedTier = process.env.BOT_TIER ? 1 : readPersistedTier();
   if (persistedTier > 1) {
     console.log(`[ Login ]: Persisted tier = ${persistedTier} — starting login loop from Tier ${persistedTier}.`);
   }
@@ -143,9 +145,7 @@ module.exports = async function multiAccountLogin({ FCAOption = {} } = {}) {
   // specific tier so it never falls back to a tier already used by another
   // instance. Example: BOT_TIER=2 forces this process to use Tier 2 only.
   const forcedTier = parseInt(process.env.BOT_TIER, 10);
-  const tiersToTry = (forcedTier >= 1 && forcedTier <= TIERS.length)
-    ? TIERS.filter(t => t.tier === forcedTier)
-    : tiersOrdered;
+  const tiersToTry = workerTiers(tiersOrdered);
 
   if (forcedTier >= 1 && forcedTier <= TIERS.length) {
     console.log(`[ Login ]: BOT_TIER=${forcedTier} — locked to Tier ${forcedTier} only (no fallback).`);

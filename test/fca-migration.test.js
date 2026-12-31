@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createLoginAdapter } = require("../ZAO-ENGINE/fca");
-const { createMessengerSession } = require("../ZAO-ENGINE/messengerSession");
+const { fixture } = require("./helpers/companion");
 
 test("FCA adapter shares one in-flight AppState login", async () => {
   let calls = 0;
@@ -35,35 +35,35 @@ test("FCA adapter rejects credential-based login before calling FCA", async () =
   assert.equal(calls, 0);
 });
 
-test("Messenger companion shares cookies and memoizes its session login", async () => {
-  let constructions = 0;
-  let logins = 0;
-  class FakeMessengerClient {
-    constructor(options) {
-      constructions++;
-      this.options = options;
-    }
+test("one FCA login, one listener and one Messenger bootstrap per active API", async t => {
+  const f = fixture(t);
+  let classic = 0, listeners = 0;
+  const login = createLoginAdapter((data, options, done) => {
+    classic++;
+    done(null, { ...f.api, listenMqtt() { listeners++; } });
+  });
+  const api = await login({ appState: f.api.getAppState() });
+  api.listenMqtt(() => {});
+  const listener = () => {};
+  const first = f.session.initialize(api, listener);
+  assert.strictEqual(first, f.session.initialize(api, listener));
+  const status = await first;
+  assert.equal(status.transportConnected, true);
+  assert.equal(status.e2eeReady, false);
+  assert.equal(classic, 1);
+  assert.equal(listeners, 1);
+  assert.equal(f.clients.length, 1);
+  assert.equal(f.clients[0].options.cookies, "c_user=123; xs=private-token");
+  assert.strictEqual(f.clients[0].options.engine, f.engine);
+  assert.deepEqual(f.calls, ["login", "register", "connect"]);
+  await assert.rejects(f.session.initialize({ ...api }, listener), /active companion/);
+});
 
-    async login() {
-      logins++;
-      return { fbid: 123 };
-    }
-
-    close() {}
-  }
-
-  const manager = createMessengerSession(FakeMessengerClient);
-  const appState = [
-    { key: "c_user", value: "123" },
-    { key: "xs", value: "session" }
-  ];
-  const first = manager.initialize(appState);
-  const second = manager.initialize(appState);
-  assert.strictEqual(first, second);
-
-  const result = await first;
-  assert.equal(constructions, 1);
-  assert.equal(logins, 1);
-  assert.equal(result.client.options.cookies, "c_user=123; xs=session");
-  assert.equal(result.e2eeReady, false);
+test("a dedicated secondary worker never shares the primary login sequence", () => {
+  const { workerTiers } = require("../ZAO-ENGINE/login/workerTiers");
+  const order = [{ tier: 2 }, { tier: 3 }, { tier: 1 }];
+  const modes = { 2: "active" };
+  assert.deepEqual(workerTiers(order, "", modes), [{ tier: 3 }, { tier: 1 }]);
+  assert.deepEqual(workerTiers(order, "2", modes), [{ tier: 2 }]);
+  assert.deepEqual(workerTiers(order, "", { 2: "standby" }), order);
 });
