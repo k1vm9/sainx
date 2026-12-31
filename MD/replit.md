@@ -68,7 +68,7 @@
 - `PANEL_PASSWORD` env var controls dashboard access; default is `SainxSain`
 - Tier files for tiers 4 and 5 (`ZAO-STATE4.json`, `ZAO-STATE5.json`, `alt4.json`, `alt5.json`) exist as empty placeholders — upload valid cookie JSON to activate them, then set `tierLimit` in the Tier Settings tab
 - `data/first-start.json` is written once on the very first run and never overwritten — it's the base for "total system uptime"
-- All documentation is now merged into `ZAO.md` (6047 lines); `replit.md` is the short project overview
+- All documentation is now merged into `MD/ZAO.md`; `MD/replit.md` is the short project overview
 
 ## Pointers
 - Workflows skill: `.local/skills/workflows/SKILL.md`

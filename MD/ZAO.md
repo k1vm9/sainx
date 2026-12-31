@@ -6348,7 +6348,7 @@ curl -X POST http://localhost:3002/insta/upload-appstate \
 |------|--------|-------------|
 | `INSTA.js` | Modified | Cookie login fix (all cookies + device fingerprint), hot-reload endpoint `/insta/reload-cookies`, MQTT auto-reconnect, backoff protection v2, rate-limit monitor, ANSI colors, author header |
 | `webpanel/zao-insta.js` | Modified | Live MQTT status bar (auto-refresh 5s, ping ms, dot animation), hot-reload cookies section, MQTT/login method display in overview, author header |
-| `ZAO.md` | Updated | This changelog (Sessions 1–13) |
+| `MD/ZAO.md` | Updated | This changelog (Sessions 1–13) |
 
 ---
 
@@ -6416,7 +6416,7 @@ After checkpoint is triggered, the user had no way to submit the 6-digit email/S
 |------|--------|-------------|
 | `INSTA.js` | Modified | Checkpoint extraction fix (3 locations), challenge-status + challenge-submit endpoints, challengePending in status response |
 | `webpanel/zao-insta.js` | Modified | Challenge banner UI, submitChallengeCode() JS, proxy routes for challenge endpoints |
-| `ZAO.md` | Updated | This changelog (Session 14) |
+| `MD/ZAO.md` | Updated | This changelog (Session 14) |
 
 ---
 
@@ -6569,14 +6569,14 @@ The `.map(String)` call is still per-message to stay config-live, but the member
 | `includes/login/autoRelogin.js` | Modified | B02 | `forceTierSwitch`: replace out-of-scope `MAX_RETRIES` with `_getMaxRetries()` |
 | `includes/mqttHealthCheck.js` | Modified | B03 | Remove premature `restartCount = 0; backoffMs = 0` after `_restartListener()` call |
 | `includes/listen.js` | Modified | B05 | Whitelist check: use `Set.has()` instead of `Array.includes()` |
-| `ZAO.md` | Updated | — | This changelog (Session 15) |
+| `MD/ZAO.md` | Updated | — | This changelog (Session 15) |
 
 ---
 
 ## Session 16 — Full Production Audit + Fixes
 
 ### Audit Scope
-Full static analysis of `/includes`, `webpanel/`, `ZAO.js` hot paths, and key command scaffolding (~25 source files, ~8,000 lines). Two passes: first pass produced `ZAO-AUDIT.md` with 4 critical + 6 high + 7 medium + 5 low findings. Second pass (separate deep scan) identified 4 additional issues. All applicable fixes from C-02 onward were applied in this session.
+Full static analysis of `/includes`, `webpanel/`, `ZAO.js` hot paths, and key command scaffolding (~25 source files, ~8,000 lines). Two passes: first pass produced `MD/ZAO-AUDIT.md` with 4 critical + 6 high + 7 medium + 5 low findings. Second pass (separate deep scan) identified 4 additional issues. All applicable fixes from C-02 onward were applied in this session.
 
 ---
 
@@ -6805,8 +6805,8 @@ for (const [tid, arr] of this._perThread.entries()) {
 | `includes/listen.js` | Modified | L-02 | RAW trace gated on `DEBUG_RAW=1` env or `global.config.debugRaw`; senderID removed from log |
 | `includes/login/accountHealthMonitor.js` | Modified | C-02 | Jittered 55–75 min self-scheduling `setTimeout`; `_stop()` updated |
 | `includes/login/autoRelogin.js` | Modified | H-06 | Premature "Switching to Tier X" admin DM removed; only post-result DMs remain |
-| `ZAO-AUDIT.md` | Created | — | Full first-pass audit report (4 critical, 6 high, 7 medium, 5 low) |
-| `ZAO.md` | Updated | — | This changelog (Session 16) |
+| `MD/ZAO-AUDIT.md` | Created | — | Full first-pass audit report (4 critical, 6 high, 7 medium, 5 low) |
+| `MD/ZAO.md` | Updated | — | This changelog (Session 16) |
 
 ---
 
@@ -6886,7 +6886,7 @@ GC now prunes each array against the configured `threadWindowMinutes` window bef
 | `includes/login/autoRelogin.js` | Modified | S2-02 | `api.__nkxModernizerStop()` called before process.exit in tier-switch |
 | `DB/controller/usersData.js` | Modified | S2-03 | `CustomError`, `messageQueue`, `creatingUserData` moved inside exported function |
 | `DB/controller/threadsData.js` | Modified | S2-03 | `CustomError`, `messageQueue`, `creatingThreadData` moved inside exported function |
-| `ZAO.md` | Updated | — | This changelog (Session 17) |
+| `MD/ZAO.md` | Updated | — | This changelog (Session 17) |
 
 ---
 

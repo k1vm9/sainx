@@ -99,7 +99,7 @@ The global interval is intentional but can accumulate if the command runs multip
 | `includes/friendManager.js` | requests() → multi-path + fallback doc_id + error logging |
 | `SCRIPTS/ZAO-EVTS/artoeine.js` | Cooldown + null guard + try/catch |
 | `SCRIPTS/ZAO-EVTS/ADMINATEK.js` | Null guard for logMessageData |
-| `agent.md` | This file |
+| `MD/agent.md` | This file |
 
 ---
 
@@ -132,7 +132,7 @@ Added to `ZAO-SETTINGS.json`:
 
 ---
 
-### 2. Bug fixes (ZAO-AUDIT.md)
+### 2. Bug fixes (MD/ZAO-AUDIT.md)
 
 **Files changed:**
 - `includes/handle/handleCommand.js`
@@ -154,7 +154,7 @@ M-01 fix: `humanTyping.calcDelay(msg)` → `humanTyping.calcDelay(preview || '')
 | `SCRIPTS/ZAO-CMDS/ai.js` | _getOpenRouterKey() reads openrouterKeyExternal from ZAO-SETTINGS.json dynamically |
 | `webpanel/zao-devhub.js` | loadOpenRouterCfg() reads key from ZAO-SETTINGS.json openrouterKeyInternal |
 | `includes/handle/handleCommand.js` | L-01: !![] → true; M-01: calcDelay(preview) not calcDelay(msg) |
-| `agent.md` | This file |
+| `MD/agent.md` | This file |
 
 ---
 
