@@ -135,9 +135,7 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-# Local runtime state and credentials
-/sessions/*
-!/sessions/.gitkeep
+# Local runtime state
 /backups/*
 !/backups/.gitkeep
 /cache/*
