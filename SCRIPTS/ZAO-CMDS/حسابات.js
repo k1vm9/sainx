@@ -6,7 +6,7 @@ module.exports.config = {
   version: "1.0.0",
   hasPermssion: 2,
   credits: "ZAO",
-  description: "عرض حالة ملفات الحسابات الثلاثة (كوكيز / كريدز / الحساب النشط)",
+  description: "عرض حالة ملفات الجلسات والحساب النشط",
   commandCategory: "النظام",
   usages: "حسابات",
   cooldowns: 5
@@ -25,21 +25,18 @@ module.exports.run = async function ({ api, event }) {
   const TIERS = [
     {
       tier: 1,
-      stateFile:  "ZAO-STATE.json",
-      altFile:    "alt.json",
-      credsFile:  "ZAO-STATEC.json"
+      stateFile:  "sessions/ZAO-STATE.json",
+      altFile:    "sessions/alt.json"
     },
     {
       tier: 2,
-      stateFile:  "ZAO-STATEX.json",
-      altFile:    "altx.json",
-      credsFile:  "ZAO-STATEXC.json"
+      stateFile:  "sessions/ZAO-STATEX.json",
+      altFile:    "sessions/altx.json"
     },
     {
       tier: 3,
-      stateFile:  "ZAO-STATEV.json",
-      altFile:    "altv.json",
-      credsFile:  "ZAO-STATEVC.json"
+      stateFile:  "sessions/ZAO-STATEV.json",
+      altFile:    "sessions/altv.json"
     }
   ];
 
@@ -61,9 +58,7 @@ module.exports.run = async function ({ api, event }) {
   const activeState  = global.activeStateFile    ? path.basename(global.activeStateFile)  : "—";
   const activeAlt    = global.activeAltFile       ? path.basename(global.activeAltFile)    : "—";
 
-  const methodLabel  = loginMethod === "credentials"
-    ? "📧 بريد + كلمة مرور"
-    : loginMethod === "appstate-alt"
+  const methodLabel  = loginMethod === "appstate-alt"
     ? "🍪 كوكيز (alt)"
     : loginMethod === "appstate"
     ? "🍪 كوكيز (رئيسي)"
@@ -87,13 +82,10 @@ module.exports.run = async function ({ api, event }) {
     lines.push(`${isActive ? "🟢" : "⚪"} ──── الطبقة ${t.tier} ${mark} ────`);
     lines.push(`   🍪 ${t.stateFile}: ${fileInfo(t.stateFile)}`);
     lines.push(`   🍪 ${t.altFile}: ${fileInfo(t.altFile)}`);
-    lines.push(`   📧 ${t.credsFile}: ${fileInfo(t.credsFile)}`);
     lines.push("");
   }
 
-  lines.push("💡 لإضافة كوكيز: استخدم الباحة أو ملف ZAO-STATE.json");
-  lines.push("💡 لإضافة كريدز: أنشئ ملف ZAO-STATEC.json بصيغة:");
-  lines.push('   {"email":"...","password":"..."}');
+  lines.push("💡 لإضافة أو تحديث الجلسة: استخدم لوحة التحكم أو ارفع AppState صالحاً.");
 
   return api.sendMessage(lines.join("\n"), threadID, messageID);
 };

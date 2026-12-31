@@ -13,8 +13,7 @@ const TARGETS = [
 const PROTECTED = new Set([
   "ZAO-STATE.json", "ZAO-STATEX.json", "ZAO-STATEV.json",
   "alt.json", "altx.json", "altv.json",
-  "ZAO-STATEC.json", "ZAO-STATEXC.json", "ZAO-STATEVC.json",
-  "ZAO-SETTINGS.json", "fca-config.json"
+  "ZAO-SETTINGS.json"
 ]);
 
 function fmtBytes(n) {

@@ -8,13 +8,13 @@ function createLogger() {
     try {
       if (global.loggeryuki) {
         global.loggeryuki.log([
-          { message: "[ NKX ]: ", color: ["red", "cyan"] },
+          { message: "[ FCA ]: ", color: ["red", "cyan"] },
           { message, color }
         ]);
         return;
       }
     } catch (_) {}
-    console.log("[NKX]", message);
+    console.log("[FCA]", message);
   };
 }
 
@@ -41,8 +41,8 @@ function toCallbackStyle(fn, cb) {
   Promise.resolve(fn).then((res) => cb(null, res)).catch((err) => cb(err));
 }
 
-module.exports = function modernizeNkxApi(api) {
-  if (!api || api.__nkxModernized) return api;
+module.exports = function modernizeFcaApi(api) {
+  if (!api || api.__zaoFcaModernized) return api;
   const log = createLogger();
   const cfg = getCfg();
 
@@ -404,8 +404,8 @@ module.exports = function modernizeNkxApi(api) {
     }, (45 + Math.floor(Math.random() * 30)) * 60 * 1000);
   }
 
-  api.__nkxModernized = true;
-  api.__nkxModernizerStop = async function stopNkxModernizer() {
+  api.__zaoFcaModernized = true;
+  api.__zaoFcaModernizerStop = async function stopFcaModernizer() {
     for (const t of timers) {
       try {
         clearInterval(t);

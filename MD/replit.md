@@ -13,7 +13,8 @@
 - **Web panel**: Express + express-session (SSR, no frontend framework)
 - **Bot API**: Built-in HTTP server on port 3001 (internal only)
 - **Database**: SQLite3 via Sequelize ORM (default); optional MongoDB via Mongoose
-- **Facebook API**: `@neoaz07/nkxfca` (unofficial Facebook Chat API over MQTT)
+- **Facebook API**: `@eryxenxdev/fca-v2` (Facebook Chat API over MQTT)
+- **Messenger companion**: `messengerlibmob` for cookie/CAT session setup; E2EE remains disabled until its Signal send/receive path is complete.
 - **Tier support**: 5 Facebook accounts (tiers 1-5); configurable via `tierLimit` in ZAO-SETTINGS.json
 
 ## Where things live

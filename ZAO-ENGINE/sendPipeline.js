@@ -25,7 +25,7 @@
  * - Idempotent: patching an already-patched api is a no-op.
  * - Unpatch restores the exact original method.
  * - Each step is guarded with try/catch — a broken middleware never blocks the send.
- * - Works alongside nkxfcaModernizer: if api.__nkxModernized is true the human-
+ * - Works alongside fcaModernizer: if api.__zaoFcaModernized is true the human-
  *   typing step is skipped (modernizer already handles it).
  */
 
@@ -110,8 +110,8 @@ function patch(api) {
     } catch (_) {}
 
     // ── Step 4: Human typing simulation ───────────────────────────────────
-    // Skip if nkxfcaModernizer already wraps this api (it handles typing internally)
-    if (!api.__nkxModernized) {
+    // Skip if fcaModernizer already wraps this api (it handles typing internally)
+    if (!api.__zaoFcaModernized) {
       try {
         if (!_htMod) _htMod = require("./humanTyping");
         if (_htMod && typeof _htMod.calcDelay === "function") {
@@ -145,7 +145,7 @@ function patch(api) {
     }
   };
 
-  _log(`Pipeline patched on api instance (nkxModernized=${!!api.__nkxModernized})`);
+  _log(`Pipeline patched on api instance (fcaModernized=${!!api.__zaoFcaModernized})`);
 }
 
 /**

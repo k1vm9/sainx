@@ -389,7 +389,6 @@ async function buildImage() {
   // System uptime + bot status card
   const loginMethodLabel = (() => {
     const m = global.loginMethod;
-    if (m === 'credentials')   return 'Credentials';
     if (m === 'appstate-alt')  return 'Alt Cookies';
     if (m)                     return 'Cookies';
     return '—';

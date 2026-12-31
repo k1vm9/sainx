@@ -1,7 +1,7 @@
 "use strict";
 /**
  * ZAO-ENGINE — FCA Client
- * Wraps @neoaz07/nkxfca with Djamel-fca's best features:
+ * Wraps @eryxenxdev/fca-v2 with ZAO's compatibility helpers:
  *   - Cookie parsing (5 formats)
  *   - Live session validation via mbasic.facebook.com
  *   - UA rotation (mobile agents)
@@ -11,8 +11,7 @@
  *   - 3-minute login timeout guard
  */
 
-const { login: _loginFCA } = require("@neoaz07/nkxfca");
-const axios = require("axios");
+const { login: _loginFCA } = require("@eryxenxdev/fca-v2");
 
 const UA_POOL = [
   "Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
@@ -147,32 +146,93 @@ async function getThreadInfo(api, tid, ttl = 10 * 60000) {
 }
 
 const LOGIN_TIMEOUT_MS = 3 * 60 * 1000;
+const SUPPORTED_LOGIN_OPTIONS = new Set([
+  "online", "selfListen", "listenEvents", "updatePresence", "forceLogin",
+  "autoMarkRead", "listenTyping", "autoReconnect", "emitReady", "selfListenEvent",
+  "autoMarkDelivery", "pageFootprint", "sessionGuard", "presenceFg",
+  "allowUnprovenLogin", "callCapture", "userAgent", "logLevel", "pageID",
+  "notes", "humanize", "proxy", "backlogMaxAgeMs", "seqStateFile",
+  "appStateFile", "mqttTopicProfile", "receiptMode", "mqttCycleMinutes",
+  "mqttIdleMinutes", "mqttStableMs", "volumePacing", "proxyPool"
+]);
 
-function loginAsync(credentials, options = {}) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error("loginAsync timed out after 3 minutes"));
-    }, LOGIN_TIMEOUT_MS);
-
-    _loginFCA(credentials, options, (err, api) => {
-      clearTimeout(timer);
-      if (err) return reject(err);
-
-      api.getUID = () => api.getCurrentUserID();
-
-      api.sendMessageHuman = async (msg, tid, cb) => {
-        const delay = calcTypingDelay(typeof msg === "string" ? msg : msg?.body || "");
-        await simulateTyping(api, tid, delay);
-        return api.sendMessage(msg, tid, cb);
-      };
-
-      api.buildReplyHelper     = (event) => buildReplyHelper(api, event);
-      api.getThreadInfoCached  = (tid, ttl) => getThreadInfo(api, tid, ttl);
-
-      resolve(api);
-    });
-  });
+function normalizeLoginOptions(...sources) {
+  const merged = Object.assign({}, ...sources.filter(source => source && typeof source === "object"));
+  const options = {};
+  for (const [key, value] of Object.entries(merged)) {
+    if (SUPPORTED_LOGIN_OPTIONS.has(key)) options[key] = value;
+    else console.warn(`[ FCA ]: Ignoring unsupported FCA v2 login option "${key}".`);
+  }
+  return options;
 }
+
+function decorateApi(api) {
+  if (!api || api.__zaoFcaHelpersInstalled) return api;
+
+  api.getUID = api.getUID || (() => api.getCurrentUserID());
+  api.sendMessageHuman = async (msg, tid, cb) => {
+    const delay = calcTypingDelay(typeof msg === "string" ? msg : msg?.body || "");
+    await simulateTyping(api, tid, delay);
+    return api.sendMessage(msg, tid, cb);
+  };
+  api.buildReplyHelper = (event) => buildReplyHelper(api, event);
+  api.getThreadInfoCached = (tid, ttl) => getThreadInfo(api, tid, ttl);
+  api.__zaoFcaHelpersInstalled = true;
+  return api;
+}
+
+function createLoginAdapter(loginFca = _loginFCA, timeoutMs = LOGIN_TIMEOUT_MS) {
+  let inFlight = null;
+
+  return function loginAsync(loginData, options = {}) {
+    if (!loginData || typeof loginData !== "object" ||
+        (!Array.isArray(loginData.appState) && typeof loginData.Cookie !== "string")) {
+      return Promise.reject(new Error("FCA v2 login requires AppState cookies; credential login is unsupported."));
+    }
+    if (inFlight) return inFlight.promise;
+
+    let resolveLogin;
+    let rejectLogin;
+    const flight = {
+      settled: false,
+      timer: null,
+      promise: new Promise((resolve, reject) => {
+        resolveLogin = resolve;
+        rejectLogin = reject;
+      })
+    };
+    inFlight = flight;
+
+    const finish = (err, api) => {
+      if (flight.timer) clearTimeout(flight.timer);
+      if (inFlight === flight) inFlight = null;
+      if (flight.settled) return;
+      flight.settled = true;
+      if (err) {
+        rejectLogin(err);
+        return;
+      }
+      resolveLogin(decorateApi(api));
+    };
+
+    flight.timer = setTimeout(() => {
+      if (flight.settled) return;
+      flight.settled = true;
+      rejectLogin(new Error(`FCA login timed out after ${timeoutMs / 1000} seconds`));
+      // Keep the single-flight lock until FCA calls back. Its network request
+      // cannot be cancelled safely, so starting another login could duplicate it.
+    }, timeoutMs);
+
+    try {
+      loginFca(loginData, options, finish);
+    } catch (err) {
+      finish(err);
+    }
+    return flight.promise;
+  };
+}
+
+const loginAsync = createLoginAdapter();
 
 function cookiesToString(cookies) {
   if (!Array.isArray(cookies)) return "";
@@ -180,8 +240,10 @@ function cookiesToString(cookies) {
 }
 
 module.exports = {
-  login: _loginFCA,
+  login: loginAsync,
   loginAsync,
+  createLoginAdapter,
+  normalizeLoginOptions,
   parseCookieInput,
   dedup,
   hasMandatory,

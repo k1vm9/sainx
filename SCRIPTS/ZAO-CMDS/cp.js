@@ -57,17 +57,17 @@ module.exports.config = {
 // against a stale handle (mirrors the helper used in nicknames.js / nm.js).
 function _live(api) { return global._botApi || api; }
 
-// [FIX] This FCA (@neoaz07/nkxfca) does NOT expose api.setTitle — the
-// group-name MQTT call is api.gcname(newName, threadID, callback). Wrap
-// it as a Promise so callers can `await` cleanly, the same way nm.js does.
+// FCA v2 uses setTitle; retain gcname as a compatibility fallback for older
+// API instances. Wrap the call so callers can `await` cleanly, like nm.js.
 function gcnameP(api, newName, threadID) {
   const live = _live(api);
   return new Promise((resolve, reject) => {
-    if (!live || typeof live.gcname !== "function") {
-      return reject(new Error("api.gcname unavailable"));
+    const rename = live && (live.setTitle || live.gcname);
+    if (typeof rename !== "function") {
+      return reject(new Error("api.setTitle unavailable"));
     }
     try {
-      const r = live.gcname(newName, threadID, (err) => {
+      const r = rename.call(live, newName, threadID, (err) => {
         if (err) reject(err);
         else resolve();
       });

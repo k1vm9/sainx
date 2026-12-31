@@ -7,7 +7,7 @@
  * Djamel-fca's best ideas and ZAO's proven session management.
  *
  * What's included:
- *   fca.js              — Login wrapper with cookie parsing, UA rotation, human helpers
+ *   fca.js              — FCA v2 login adapter, AppState parsing, and human helpers
  *   stealth.js          — Simple presence loop (hits FB every 8-20 min, sleep hours)
  *   humanTyping.js      — Wraps sendMessage with realistic typing delay
  *   humanReadReceipt.js — Marks messages read after 800-3500ms delay

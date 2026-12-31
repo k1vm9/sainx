@@ -143,8 +143,6 @@
     }
   },
   "APPSTATEPATH": "sessions/ZAO-STATE.json",
-  "EMAIL": "61596037618835",
-  "PASSWORD": "Yassin_2027",
   "FCAOption": {
     "forceLogin": false,
     "online": true,

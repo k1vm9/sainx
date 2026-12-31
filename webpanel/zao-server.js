@@ -1016,11 +1016,11 @@ module.exports.start = function startPanel(options) {
   })();
 
   const TIER_FILES = [
-    { tier:1, stateFile:'sessions/ZAO-STATE.json',  altFile:'sessions/alt.json',  credsFile:'sessions/ZAO-STATEC.json'  },
-    { tier:2, stateFile:'sessions/ZAO-STATEX.json', altFile:'sessions/altx.json', credsFile:'sessions/ZAO-STATEXC.json' },
-    { tier:3, stateFile:'sessions/ZAO-STATEV.json', altFile:'sessions/altv.json', credsFile:'sessions/ZAO-STATEVC.json' },
-    { tier:4, stateFile:'sessions/ZAO-STATE4.json', altFile:'sessions/alt4.json', credsFile:'sessions/ZAO-STATE4C.json' },
-    { tier:5, stateFile:'sessions/ZAO-STATE5.json', altFile:'sessions/alt5.json', credsFile:'sessions/ZAO-STATE5C.json' },
+    { tier:1, stateFile:'sessions/ZAO-STATE.json',  altFile:'sessions/alt.json' },
+    { tier:2, stateFile:'sessions/ZAO-STATEX.json', altFile:'sessions/altx.json' },
+    { tier:3, stateFile:'sessions/ZAO-STATEV.json', altFile:'sessions/altv.json' },
+    { tier:4, stateFile:'sessions/ZAO-STATE4.json', altFile:'sessions/alt4.json' },
+    { tier:5, stateFile:'sessions/ZAO-STATE5.json', altFile:'sessions/alt5.json' },
   ];
 
   function readSettings() {
@@ -5194,7 +5194,7 @@ async function rdyPoll(){
     set('rdy-bot',   d.bot&&d.bot.online?'<span class="badge badge-green">متصل</span>':'<span class="badge badge-red">غير متصل</span>');
     set('rdy-tier',  d.session?'T'+d.session.tier:'—');
 
-    const mLbl=(m)=>m==='credentials'?'Credentials':m==='appstate-alt'?'Alt Cookies':m?'Cookies':'—';
+    const mLbl=(m)=>m==='appstate-alt'?'Alt Cookies':m?'Cookies':'—';
     set('rdy-method', mLbl(d.session&&d.session.loginMethod));
     set('rdy-last',   ago!==null&&ago!==undefined?_fmtAgo(ago)+' مضت':'—');
 

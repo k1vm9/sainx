@@ -115,7 +115,7 @@ module.exports = function friendManager(defaultFuncs, api, ctx) {
 
     /**
      * Get friend list.
-     * Priority: 1) api.getFriendsList() built-in (ws3-fca / nkxfca native — same as Imran bot)
+     * Priority: 1) api.getFriendsList() built-in FCA v2 method
      *           2) GraphQL ProfileCometTopAppSectionQuery
      *           3) Legacy /chat/user_info_all endpoint
      * @param {string} [userID]  Defaults to bot's userID.
@@ -123,7 +123,7 @@ module.exports = function friendManager(defaultFuncs, api, ctx) {
     async list(userID) {
       const uid = String(userID || ctx.userID);
 
-      // ── 1. Built-in getFriendsList (nkxfca native, most reliable) ─────────
+      // ── 1. Built-in getFriendsList (FCA v2 native, most reliable) ─────────
       if (!userID && typeof api.getFriendsList === 'function') {
         try {
           const raw = await api.getFriendsList();

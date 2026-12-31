@@ -27,27 +27,11 @@ const logger = require('./utils/log.js');
 // ─── Ensure data directory exists at startup ──────────────────
 try { require('fs-extra').ensureDirSync(require('path').join(process.cwd(), 'data')); } catch (_) {}
 
-// ─── nkxfca library patcher ───────────────────────────────────
-// Prevents the library's old loginHelper from registering a
-// process.exit(1) handler that kills the bot before state is saved
-// or another tier is tried. Must run before login().
-const nkxPatcher = require('./ZAO-ENGINE/nkxfcaPatcher');
-nkxPatcher.preventLoginHelperHandlers();
-// Patch FCA's SQLite backup with a timeout BEFORE login so it can never
-// stall the login flow (SQLITE_BUSY from concurrent Sequelize operations).
-nkxPatcher.patchFcaDatabase();
-// Wrap loginHelper BEFORE it is captured by client.js — catches silent async
-// errors that would otherwise leave loginAsync hanging for 3 minutes.
-nkxPatcher.patchLoginHelper();
-// Patch getThreadHistory BEFORE login so nkxfca's client binds the guarded
-// version — prevents e.entity=null TypeError → unhandledRejection spam every 30s.
-nkxPatcher.patchGetThreadHistory();
-
 const randomizer      = require('./ZAO-ENGINE/randomizer');
 global._randomizer    = randomizer;
 
 const login = require('./ZAO-ENGINE/Emalogin');
-const modernizeNkxApi = require('./ZAO-ENGINE/nkxfcaModernizer');
+const modernizeFcaApi = require('./ZAO-ENGINE/fcaModernizer');
 const listPackage = (() => { try { return JSON.parse(readFileSync('./package.json'))['dependencies'] || {}; } catch (_) { return {}; } })();
 const listbuiltinModules = require('module')['builtinModules'];
 
@@ -327,36 +311,33 @@ async function onBot({ models }) {
     ]);
 
     _api = loginResult;
-    _api = modernizeNkxApi(_api);
+    _api = modernizeFcaApi(_api);
 
-    // Patch nkxfca's internal antiSuspension limits after the library is loaded
-    nkxPatcher.patchAntiSuspensionLimits();
+    const _ctx = _api.ctx;
+    const _df = _ctx && _ctx.defaultFuncs;
+    if (!_ctx || !_df) {
+      throw new Error('FCA v2 login did not expose api.ctx.defaultFuncs required by ZAO extensions.');
+    }
+    _api.pinMessage    = require('./ZAO-ENGINE/pinMessage')(    _df, _api, _ctx);
+    _api.gcrule        = require('./ZAO-ENGINE/groupAdminRule')(_df, _api, _ctx);
+    _api.friend        = require('./ZAO-ENGINE/friendManager')( _df, _api, _ctx);
+    _api.follow        = require('./ZAO-ENGINE/userFollow')(    _df, _api, _ctx);
+    _api.createComment = require('./ZAO-ENGINE/postComment')(   _df, _api, _ctx);
+    _api.story         = require('./ZAO-ENGINE/storyApi')(      _df, _api, _ctx);
+    _api.notes         = require('./ZAO-ENGINE/messengerNotes')(_df, _api, _ctx);
+    logger.log([{ message: '[ APIS ]: ', color: ['red', 'cyan'] }, { message: 'FCA v2 extension APIs wired ✓ (pin, gcrule, friend, follow, comment, story, notes)', color: 'white' }]);
 
-    // Stop FCA's built-in session-monitor, token-refresh, and presence-keepalive
-    // intervals — ZAO's own keepAlive / mqttHealthCheck / autoRelogin modules
-    // already cover all of these. Running both doubles HTTP traffic and CPU use.
-    nkxPatcher.disableFcaInternalServices(_api);
-
-    // ── Wire extended API modules onto the live API object ─────────────────
-    // nkxfca exposes api.ctx and api.defaultFuncs so all factory functions
-    // can be wired without touching node_modules.
     try {
-      const _ctx  = _api.ctx;
-      const _df   = _api.defaultFuncs;
-      if (_ctx && _df) {
-        _api.pinMessage    = require('./ZAO-ENGINE/pinMessage')(    _df, _api, _ctx);
-        _api.gcrule        = require('./ZAO-ENGINE/groupAdminRule')(_df, _api, _ctx);
-        _api.friend        = require('./ZAO-ENGINE/friendManager')( _df, _api, _ctx);
-        _api.follow        = require('./ZAO-ENGINE/userFollow')(    _df, _api, _ctx);
-        _api.createComment = require('./ZAO-ENGINE/postComment')(   _df, _api, _ctx);
-        _api.story         = require('./ZAO-ENGINE/storyApi')(      _df, _api, _ctx);
-        _api.notes         = require('./ZAO-ENGINE/messengerNotes')(_df, _api, _ctx);
-        logger.log([{ message: '[ APIS ]: ', color: ['red', 'cyan'] }, { message: 'Extended API modules wired ✓ (pin, gcrule, friend, follow, comment, story, notes)', color: 'white' }]);
-      } else {
-        logger.log([{ message: '[ APIS ]: ', color: ['red', 'cyan'] }, { message: 'ctx/defaultFuncs not ready — extended APIs skipped (non-fatal)', color: 'yellow' }]);
-      }
-    } catch (_wireErr) {
-      logger.log([{ message: '[ APIS ]: ', color: ['red', 'cyan'] }, { message: 'Extended API wiring error: ' + (_wireErr.message || _wireErr), color: 'yellow' }]);
+      await require('./ZAO-ENGINE/messengerSession').initialize(_api.getAppState());
+      logger.log([
+        { message: '[ Messenger ]: ', color: ['red', 'cyan'] },
+        { message: 'Companion cookie session ready; E2EE remains unavailable until upstream Signal send/receive is complete.', color: 'yellow' }
+      ]);
+    } catch (messengerError) {
+      logger.log([
+        { message: '[ Messenger ]: ', color: ['red', 'cyan'] },
+        { message: `Companion session unavailable; E2EE is disabled: ${messengerError.message}`, color: 'yellow' }
+      ]);
     }
   } catch (e) {
     logger.log([
@@ -398,7 +379,7 @@ async function onBot({ models }) {
     autoMarkRead:  false,
     updatePresence: false,
     listenTyping:  false,
-    autoReconnect: true
+    autoReconnect: false
   });
 
   console.log('[DIAG] onBot: login succeeded, loading DB controller...');
@@ -726,7 +707,7 @@ async function onBot({ models }) {
     global['handleListen'] = null;
 
     // Wait for the underlying MQTT client to actually close (fcas vary widely
-    // here — 1.5 s was empirically not enough on @neoaz07/nkxfca under load).
+    // here — 1.5 s was empirically not enough under load).
     setTimeout(() => {
       try {
         if (myGen !== _listenerGen) {
@@ -3157,58 +3138,6 @@ async function onBot({ models }) {
       ]);
     }
   }, 2 * 60 * 60 * 1000).unref();
-
-  // ─── 11. Periodic forced credential re-login (fresh tokens) ────
-  // Every N minutes (default 1440 = 24 h), forces a full credential
-  // re-login to obtain a brand-new session token and saves it.
-  // Only runs if EMAIL + PASSWORD are configured.
-  (function scheduleForcedCookieRefresh() {
-    const intervalMin = (global['config']['intervalGetNewCookieMinutes'] || 1440);
-    const intervalMs  = intervalMin * 60 * 1000;
-    setTimeout(async () => {
-      const email    = process.env.FB_EMAIL    || global['config']['EMAIL']    || '';
-      const password = process.env.FB_PASSWORD || global['config']['PASSWORD'] || '';
-      if (!email || !password) {
-        logger.log([
-          { message: '[ REFRESH ]: ', color: ['red', 'cyan'] },
-          { message: 'Skipping scheduled cookie refresh — no EMAIL/PASSWORD configured.', color: 'white' }
-        ]);
-      } else {
-        logger.log([
-          { message: '[ REFRESH ]: ', color: ['red', 'cyan'] },
-          { message: `Scheduled ${intervalMin}-min cookie refresh — re-logging in to get fresh tokens...`, color: 'white' }
-        ]);
-        try {
-          const getFbstate = require('./ZAO-ENGINE/login/getFbstate');
-          const appState   = await getFbstate(email, password);
-          if (appState && Array.isArray(appState) && appState.length) {
-            // Use atomic tmp→rename write so a mid-write kill can never corrupt the state file
-            const _fsX       = require('fs-extra');
-            const _pathX     = require('path');
-            const appStatePath = _pathX.join(process.cwd(), global['config']['APPSTATEPATH'] || 'sessions/ZAO-STATE.json');
-            const altPath      = _pathX.join(process.cwd(), 'sessions', 'alt.json');
-            const newData      = JSON.stringify(appState, null, 2);
-            const tmpMain      = appStatePath + '.tmp';
-            const tmpAlt       = altPath + '.tmp';
-            await _fsX.writeFile(tmpMain, newData, 'utf-8');
-            await _fsX.move(tmpMain, appStatePath, { overwrite: true });
-            await _fsX.writeFile(tmpAlt, newData, 'utf-8');
-            await _fsX.move(tmpAlt, altPath, { overwrite: true });
-            logger.log([
-              { message: '[ REFRESH ]: ', color: ['red', 'cyan'] },
-              { message: 'Fresh cookies obtained and saved ✓', color: 'white' }
-            ]);
-          }
-        } catch (e) {
-          logger.log([
-            { message: '[ REFRESH ]: ', color: ['red', 'cyan'] },
-            { message: `Scheduled refresh failed: ${e.message}`, color: 'white' }
-          ]);
-        }
-      }
-      scheduleForcedCookieRefresh();
-    }, intervalMs);
-  }());
 
   } // end global.__onBotTimersStarted guard
 }

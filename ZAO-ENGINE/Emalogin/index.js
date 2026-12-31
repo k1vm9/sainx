@@ -2,7 +2,7 @@
 
 const { writeFileSync, existsSync, readFileSync } = require("fs");
 const { join }  = require("path");
-const { loginAsync } = require("../fcaClient");
+const { loginAsync, normalizeLoginOptions } = require("../fcaClient");
 const parseAppState  = require("../login/parseAppState");
 const { patchCookieApi } = require("../zaoCookiePatcher");
 // [FIX Djamel] — atomic writes for cookie state files. Without this a
@@ -48,7 +48,7 @@ function writePersistedTier(tier) {
  * Within each tier the flow is:
  *   1. Try the main state file
  *   2. If that fails, try the alt (backup) file for the same tier
- *   3. If both cookie files fail AND tier 1 has email/password → try credentials
+ *   3. Move to the next configured tier if both cookie files fail
  *
  * On success the fresh AppState is written back to BOTH files of that tier
  * so the next boot reuses the live session.
@@ -58,28 +58,25 @@ function writePersistedTier(tier) {
  */
 
 const TIERS = [
-  { tier: 1, stateFile: "sessions/ZAO-STATE.json",  altFile: "sessions/alt.json",  credsFile: "sessions/ZAO-STATEC.json"  },
-  { tier: 2, stateFile: "sessions/ZAO-STATEX.json", altFile: "sessions/altx.json", credsFile: "sessions/ZAO-STATEXC.json" },
-  { tier: 3, stateFile: "sessions/ZAO-STATEV.json", altFile: "sessions/altv.json", credsFile: "sessions/ZAO-STATEVC.json" },
+  { tier: 1, stateFile: "sessions/ZAO-STATE.json",  altFile: "sessions/alt.json" },
+  { tier: 2, stateFile: "sessions/ZAO-STATEX.json", altFile: "sessions/altx.json" },
+  { tier: 3, stateFile: "sessions/ZAO-STATEV.json", altFile: "sessions/altv.json" },
 ];
 
 function buildLoginOptions(extra = {}) {
-  const nkxDefaults = {
-    autoReconnect: true,
+  const defaults = {
+    autoReconnect: false,
     listenEvents: true,
     autoMarkRead: true,
-    simulateTyping: true,
-    randomUserAgent: false,
-    persona: "desktop",
-    maxConcurrentRequests: 5,
-    maxRequestsPerMinute: 50,
-    requestCooldownMs: 60000,
-    errorCacheTtlMs: 300000,
-    // ZAO has its own autoRelogin + accountHealthMonitor — disable FCA's
-    // built-in session watcher so there's no double-polling of Facebook.
-    autoReLogin: false,
+    selfListen: false,
+    selfListenEvent: false,
+    updatePresence: false,
+    listenTyping: false,
+    sessionGuard: false,
   };
-  return Object.assign({}, nkxDefaults, global.config?.FCAOption || {}, extra);
+  const options = normalizeLoginOptions(defaults, global.config?.FCAOption, extra);
+  options.autoReconnect = false;
+  return options;
 }
 
 function saveState(stateFile, altFile, appState) {
@@ -122,59 +119,9 @@ async function tryLoginWithFile(filePath, loginOptions, label) {
   }
 }
 
-async function tryLoginWithCredentials(email, password, loginOptions, label) {
-  if (!email || !password) {
-    console.log(`[ Login ]: ${label} — no email/password configured, skipping credential login.`);
-    return null;
-  }
-  console.log(`[ Login ]: ${label} — attempting credential login for ${email}...`);
-  // [FIX] forceLogin must be true for credential-based logins. When forceLogin is false
-  // nkxfca may attempt to reuse a cached/stale session from a previous failed appState
-  // login, causing a false "Wrong password / email" error even with valid credentials.
-  // We also relax rate-limiting for the login call itself.
-  const credOptions = Object.assign({}, loginOptions, {
-    forceLogin: true,
-    maxRequestsPerMinute: 30,
-    requestCooldownMs: 5000,
-  });
-  try {
-    const api = await loginAsync({ email, password }, credOptions);
-    const uid  = api && api.getCurrentUserID ? api.getCurrentUserID() : null;
-    if (!uid || uid === "0") {
-      throw new Error("Credentials login returned userID=0 — Facebook may have blocked the login.");
-    }
-    console.log(`[ Login ]: ${label} — credential login successful ✓  (uid=${uid})`);
-    return { api, appState: api.getAppState ? api.getAppState() : [] };
-  } catch (e) {
-    console.error(`[ Login ]: ${label} — credential login failed: ${e.message}`);
-    return null;
-  }
-}
-
-/**
- * Reads email + password from a creds JSON file.
- * Expected format: { "email": "...", "password": "..." }
- * Returns null if the file doesn't exist or is malformed.
- */
-function readCredsFile(credsFullPath) {
-  try {
-    if (!existsSync(credsFullPath)) return null;
-    const raw  = readFileSync(credsFullPath, "utf-8").trim();
-    const data = JSON.parse(raw);
-    if (data && data.email && data.password) return { email: data.email, password: data.password };
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
-
-module.exports = async function multiAccountLogin({ FCAOption = {}, email, password } = {}) {
+module.exports = async function multiAccountLogin({ FCAOption = {} } = {}) {
   const loginOptions = buildLoginOptions(FCAOption);
   const cwd          = process.cwd();
-
-  // Global config credentials are used as a last-resort for Tier 1 only
-  const configEmail    = email    || process.env.FB_EMAIL    || global.config?.EMAIL;
-  const configPassword = password || process.env.FB_PASSWORD || global.config?.PASSWORD;
 
   // ── Tier persistence: resume from the last-active tier if known ──────────
   // On crash+restart the watchdog restores Tier 1 cookies, but if the active
@@ -205,10 +152,9 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
   }
 
   for (const tierInfo of tiersToTry) {
-    const { tier, stateFile, altFile, credsFile } = tierInfo;
+    const { tier, stateFile, altFile } = tierInfo;
     const stateFullPath = join(cwd, stateFile);
     const altFullPath   = join(cwd, altFile);
-    const credsFullPath = join(cwd, credsFile);
     const label         = `Tier ${tier}`;
 
     console.log(`[ Login ]: ── Trying ${label} (${stateFile}) ──`);
@@ -245,32 +191,7 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
       }
     }
 
-    // ── 3. Try creds file for this tier ────────────────────────────
-    const fileCreds = readCredsFile(credsFullPath);
-    if (fileCreds) {
-      console.log(`[ Login ]: ${label} — cookie files failed, trying ${credsFile}...`);
-      result = await tryLoginWithCredentials(fileCreds.email, fileCreds.password, loginOptions, `${label}/${credsFile}`);
-
-      if (result) {
-        const api = _recordSuccess(result.api, "credentials");
-        console.log(`[ Login ]: Active account — ${label} via ${credsFile} ✓`);
-        return api;
-      }
-    }
-
-    // ── 4. Config/env credentials fallback (Tier 1 only) ───────────
-    if (tier === 1 && !fileCreds && (configEmail || configPassword)) {
-      console.log(`[ Login ]: ${label} — trying ZAO-SETTINGS.json credentials...`);
-      result = await tryLoginWithCredentials(configEmail, configPassword, loginOptions, `${label}/config`);
-
-      if (result) {
-        const api = _recordSuccess(result.api, "credentials");
-        console.log(`[ Login ]: Active account — Tier 1 via ZAO-SETTINGS.json credentials ✓`);
-        return api;
-      }
-    }
-
-    console.log(`[ Login ]: ${label} — all methods failed, moving to next tier...`);
+    console.log(`[ Login ]: ${label} — cookie files failed, moving to next tier...`);
   }
 
   // All tiers exhausted — clear the persisted tier so next restart tries Tier 1 fresh
@@ -279,10 +200,10 @@ module.exports = async function multiAccountLogin({ FCAOption = {}, email, passw
   // All tiers exhausted
   console.error(
     "[ Login ]: All account tiers failed.\n" +
-    "  → Tier 1: ZAO-STATE.json / alt.json / ZAO-STATEC.json / ZAO-SETTINGS credentials\n" +
-    "  → Tier 2: ZAO-STATEX.json / altx.json / ZAO-STATEXC.json\n" +
-    "  → Tier 3: ZAO-STATEV.json / altv.json / ZAO-STATEVC.json\n" +
-    "  Add valid cookies or a creds file to one of these paths via the panel."
+    "  → Tier 1: ZAO-STATE.json / alt.json\n" +
+    "  → Tier 2: ZAO-STATEX.json / altx.json\n" +
+    "  → Tier 3: ZAO-STATEV.json / altv.json\n" +
+    "  Add valid cookies to one of these paths via the panel."
   );
   return null;
 };

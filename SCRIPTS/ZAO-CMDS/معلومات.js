@@ -29,9 +29,7 @@ module.exports.run = async function ({ api, event }) {
 
   const tier        = global.activeAccountTier  || "—";
   const loginMethod = global.loginMethod         || "—";
-  const methodLabel = loginMethod === "credentials"
-    ? "📧 بريد + كلمة مرور"
-    : loginMethod === "appstate-alt"
+  const methodLabel = loginMethod === "appstate-alt"
     ? "🍪 كوكيز (alt)"
     : "🍪 كوكيز (رئيسي)";
 

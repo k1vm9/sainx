@@ -15,7 +15,7 @@
  *
  * 2. SEND-FAILURE WATCHDOG — every api.sendMessage call that returns an
  *    error is classified:
- *      • Auth / session errors → already handled by nkxfcaModernizer +
+ *      • Auth / session errors → already handled by fcaModernizer +
  *        _triggerAutoRelogin.  We ignore them here to avoid double-firing.
  *      • "Message couldn't be sent" / generic send errors → counted in a
  *        sliding window.  After SEND_FAIL_THRESHOLD failures within
@@ -42,7 +42,7 @@ const SEND_FAIL_WINDOW_MS    = 5  * 60 * 1000;   // sliding window for failures
 const SWITCH_COOLDOWN_MS     = 8  * 60 * 1000;   // min time between switches (was 3 — too jumpy)
 const HEALTH_LOG_PREFIX      = "[ HEALTH ]: ";
 
-// ── Auth-error keywords (these are already handled by nkxfcaModernizer) ──
+// ── Auth-error keywords (these are already handled by fcaModernizer) ──
 const AUTH_KEYWORDS = [
   "checkpoint", "login", "session expired", "not-authorized",
   "auth", "cookie", "invalid token", "account"
@@ -169,7 +169,7 @@ function _patchSendMessage(api) {
           if (err) {
             const errStr = String(err.message || err.error || err || "");
 
-            // Skip auth errors — nkxfcaModernizer already handles those
+            // Skip auth errors — fcaModernizer already handles those
             if (!_isAuthError(errStr)) {
               const isSendBlocked = _isSendBlockedError(errStr);
               // Count ALL non-auth errors (including generic send failures)

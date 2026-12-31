@@ -44,7 +44,7 @@ function configStatus(cfg) {
 // ─── File tree ───────────────────────────────────────────────
 
 const IGNORE_DIRS = new Set([
-  'node_modules', '.git', 'backups', 'nkxfca_database',
+  'node_modules', '.git', 'backups',
   'Fca_Database', 'cache', '.cache', 'attached_assets', '.local', 'white'
 ]);
 

@@ -331,7 +331,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
             chalk.hex("#aaaaaa")("[" + commandName + "] → ") +
             chalk.hex("#ffffff")(preview.slice(0, 300))
           );
-          if (!api.__nkxModernized && humanTyping) {
+          if (!api.__zaoFcaModernized && humanTyping) {
             const delay = humanTyping.calcDelay(preview || '');
             if (delay > 0) await humanTyping.simulateTyping(api, tid || threadID, delay);
           }

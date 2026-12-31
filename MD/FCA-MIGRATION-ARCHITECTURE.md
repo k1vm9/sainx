@@ -8,6 +8,12 @@
 - Never run two FCA logins or two listeners for one selected account in a process.
 - Do not advertise E2EE as available until the upstream Signal/session and receive path are implemented and live-tested.
 
+## Implementation status
+
+- FCA v2 is now the sole classic FCA dependency. Login is AppState-only and single-flight per process; the API adapter reads extension defaults from `api.ctx.defaultFuncs`.
+- After FCA login, ZAO initializes one `MessengerClient` with the same cookies and memoizes its Messenger CAT/session login. It does not register a linked device or start a second transport while upstream Signal send/receive support is incomplete.
+- Credential-based Facebook login and its UI/configuration paths have been removed. The Messenger session bootstrap is implemented; end-to-end encrypted messaging remains intentionally unavailable pending the release gate below.
+
 ## Upstream findings (2026-12-31)
 
 - `@eryxenxdev/fca-v2@1.4.5` accepts appstate arrays or cookie headers, exposes the GoatBot-compatible methods/events, and provides `api.ctx.defaultFuncs` after login. It does not provide E2EE.
@@ -28,9 +34,9 @@ Main.js watchdog
        │    ├─ preserve event/message signatures used by commands and handlers
        │    ├─ wire existing extension API factories with api.ctx.defaultFuncs
        │    └─ central send pipeline and existing health/reconnect ownership
-       └─ MessengerE2EE companion (separate client, same AppState cookies)
-            ├─ one MessengerClient per process/account
-            ├─ login once, register/reuse one persisted device, connect once
+       └─ Messenger companion (separate client, same AppState cookies)
+            ├─ one MessengerClient per process/account; login once
+            ├─ register/reuse one persisted device and connect only after E2EE gate passes
             └─ E2EE send/receive is disabled until Signal session bootstrap,
                frame decoding, durable state, and live round-trip tests pass
 ```
@@ -41,7 +47,7 @@ Main.js watchdog
 2. The coordinator chooses a single cookie source and calls FCA v2 once. It only advances to the same tier's alternate cookie file after a definitive failure; it never falls through to credential login.
 3. No legacy `nkxfca` login helper, pre-login monkey patch, built-in anti-suspension singleton, or second `listenMqtt` invocation remains.
 4. The Messenger companion is constructed once after FCA login, receives `api.getAppState()`, and memoizes its `login()` promise. Call `registerDevice()` only after that session is ready; since a session exists, its implicit login path must not run. Persist the device identity and reuse it on process restart.
-5. Only the FCA v2 API owns the bot's standard MQTT event stream. The companion must not start a second classic listener. Its separate Noise/E2EE transport is started only when the capability gate is enabled.
+5. Only ZAO's listener coordinator owns standard MQTT reconnects (`autoReconnect` is disabled in FCA v2 options). The companion must not start a second classic listener. Its separate Noise/E2EE transport is started only when the capability gate is enabled.
 6. Relogin stops both transports, clears their references, then requests one controlled process restart. Retries are serialized and single-flight.
 
 ## Adapter and compatibility boundary
@@ -72,6 +78,6 @@ Until those conditions pass, the companion can be integrated behind a disabled f
 1. Add this architecture note and record the exact Messenger `main` revision.
 2. Replace the FCA dependency and login adapter; preserve AppState tier behavior and guarantee one API/listener per process.
 3. Run dependency audit, syntax checks, method-contract checks, and focused tests for login single-flight, cookie persistence, event normalization, and listener shutdown.
-4. Integrate the Messenger companion using the same cookie source and persisted device; test login-once/device-reuse behavior without enabling E2EE sends.
+4. Integrate the Messenger companion using the same cookie source; test CAT session login once. Defer linked-device registration and transport until upstream Signal support and the E2EE release gate pass.
 5. Remove obsolete nkxfca-only modules and references; run the app's available tests and verify startup does not initialize a duplicate listener.
 6. Enable E2EE only after the upstream implementation satisfies the release gate above with live validation.

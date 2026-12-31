@@ -45,7 +45,7 @@ function shouldDisableOnThreadError(errStr) {
     s.includes("access may be restricted") ||
     s.includes("not a participant") ||
     // error 1545012 = bot was removed from / is not part of the conversation.
-    // nkxfca throws new Error(JSON.stringify({error:1545012,...})) for this case.
+    // FCA error 1545012 indicates the bot is not part of the conversation.
     s.includes("1545012") ||
     // "not found" alone is far too broad — Facebook returns it for missing
     // stickers, users, and temporary server errors that are totally transient.

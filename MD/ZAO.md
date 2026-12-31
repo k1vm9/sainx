@@ -26,7 +26,8 @@ Main.js (port 5000)
 └── NETMON: dual killswitch check (obfuscated, 10-min interval)
 
 ZAO.js (child process)
-├── Facebook login via @neoaz07/nkxfca (MQTT)
+├── Facebook login and MQTT via @eryxenxdev/fca-v2
+├── Messenger companion session via messengerlibmob (E2EE gated)
 ├── Command loader → SCRIPTS/ZAO-CMDS/
 ├── Event loader  → SCRIPTS/ZAO-EVTS/
 ├── DB: SQLite3 via Sequelize (optional MongoDB)

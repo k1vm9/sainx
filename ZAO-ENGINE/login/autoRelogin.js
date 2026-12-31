@@ -9,12 +9,12 @@
  * if the current one is permanently dead.
  *
  * Tier order: 1 → 2 → 3
- *   Tier 1: ZAO-STATE.json / alt.json      (+ email/password fallback)
+ *   Tier 1: ZAO-STATE.json / alt.json
  *   Tier 2: ZAO-STATEX.json / altx.json
  *   Tier 3: ZAO-STATEV.json / altv.json
  */
 
-const { loginAsync } = require("../fcaClient");
+const { loginAsync, normalizeLoginOptions } = require("../fcaClient");
 const fs             = require("fs-extra");
 const path           = require("path");
 const parseAppState  = require("./parseAppState");
@@ -61,17 +61,17 @@ const RESTART_DELAY = 3000;
 
 // ── Tier definitions (configurable via ZAO-SETTINGS.json "tierLimit") ────────
 // Full pool of 5 tiers — the active slice is controlled by `tierLimit` (1–5).
-// Tier 1: ZAO-STATE.json  / alt.json   / ZAO-STATEC.json
-// Tier 2: ZAO-STATEX.json / altx.json  / ZAO-STATEXC.json
-// Tier 3: ZAO-STATEV.json / altv.json  / ZAO-STATEVC.json
-// Tier 4: ZAO-STATE4.json / alt4.json  / ZAO-STATE4C.json
-// Tier 5: ZAO-STATE5.json / alt5.json  / ZAO-STATE5C.json
+// Tier 1: ZAO-STATE.json  / alt.json
+// Tier 2: ZAO-STATEX.json / altx.json
+// Tier 3: ZAO-STATEV.json / altv.json
+// Tier 4: ZAO-STATE4.json / alt4.json
+// Tier 5: ZAO-STATE5.json / alt5.json
 const ALL_TIERS = [
-  { tier: 1, stateFile: "sessions/ZAO-STATE.json",  altFile: "sessions/alt.json",  credsFile: "sessions/ZAO-STATEC.json"  },
-  { tier: 2, stateFile: "sessions/ZAO-STATEX.json", altFile: "sessions/altx.json", credsFile: "sessions/ZAO-STATEXC.json" },
-  { tier: 3, stateFile: "sessions/ZAO-STATEV.json", altFile: "sessions/altv.json", credsFile: "sessions/ZAO-STATEVC.json" },
-  { tier: 4, stateFile: "sessions/ZAO-STATE4.json", altFile: "sessions/alt4.json", credsFile: "sessions/ZAO-STATE4C.json" },
-  { tier: 5, stateFile: "sessions/ZAO-STATE5.json", altFile: "sessions/alt5.json", credsFile: "sessions/ZAO-STATE5C.json" },
+  { tier: 1, stateFile: "sessions/ZAO-STATE.json",  altFile: "sessions/alt.json" },
+  { tier: 2, stateFile: "sessions/ZAO-STATEX.json", altFile: "sessions/altx.json" },
+  { tier: 3, stateFile: "sessions/ZAO-STATEV.json", altFile: "sessions/altv.json" },
+  { tier: 4, stateFile: "sessions/ZAO-STATE4.json", altFile: "sessions/alt4.json" },
+  { tier: 5, stateFile: "sessions/ZAO-STATE5.json", altFile: "sessions/alt5.json" },
 ];
 
 function _buildTiers() {
@@ -131,18 +131,18 @@ function notifyAdmins(api, message) {
 }
 
 function buildLoginOptions() {
-  return Object.assign({
-    autoReconnect: true,
+  const options = normalizeLoginOptions({
+    autoReconnect: false,
     listenEvents: true,
     autoMarkRead: true,
-    simulateTyping: true,
-    randomUserAgent: false,
-    persona: "desktop",
-    maxConcurrentRequests: 5,
-    maxRequestsPerMinute: 50,
-    requestCooldownMs: 60000,
-    errorCacheTtlMs: 300000,
-  }, global.config?.FCAOption || {});
+    selfListen: false,
+    selfListenEvent: false,
+    updatePresence: false,
+    listenTyping: false,
+    sessionGuard: false,
+  }, global.config?.FCAOption);
+  options.autoReconnect = false;
+  return options;
 }
 
 function saveState(stateFile, altFile, appState) {
@@ -164,17 +164,6 @@ function saveState(stateFile, altFile, appState) {
   } catch (_) {}
 }
 
-function readCredsFile(credsFullPath) {
-  try {
-    if (!fs.existsSync(credsFullPath)) return null;
-    const data = JSON.parse(fs.readFileSync(credsFullPath, "utf-8").trim());
-    if (data && data.email && data.password) return { email: data.email, password: data.password };
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
-
 async function tryTierLogin(tierInfo, api) {
   const cwd  = process.cwd();
   const opts = buildLoginOptions();
@@ -182,7 +171,6 @@ async function tryTierLogin(tierInfo, api) {
 
   const stateFullPath = path.join(cwd, tierInfo.stateFile);
   const altFullPath   = path.join(cwd, tierInfo.altFile);
-  const credsFullPath = path.join(cwd, tierInfo.credsFile);
 
   // ── 1. Try main state file ──────────────────────────────────────
   let parsed = await parseAppState(stateFullPath, ua);
@@ -200,32 +188,6 @@ async function tryTierLogin(tierInfo, api) {
     if (parsed && Array.isArray(parsed.appState) && parsed.appState.length > 0) {
       try {
         const newApi = await loginAsync({ appState: parsed.appState }, opts);
-        const uid    = newApi && newApi.getCurrentUserID ? newApi.getCurrentUserID() : null;
-        if (uid && uid !== "0") return { newApi, stateFullPath, altFullPath };
-      } catch (_) {}
-    }
-  }
-
-  // ── 3. Try creds file for this tier ─────────────────────────────
-  const fileCreds = readCredsFile(credsFullPath);
-  if (fileCreds) {
-    try {
-      const newApi = await loginAsync({ email: fileCreds.email, password: fileCreds.password }, opts);
-      const uid    = newApi && newApi.getCurrentUserID ? newApi.getCurrentUserID() : null;
-      if (uid && uid !== "0") return { newApi, stateFullPath, altFullPath };
-    } catch (_) {}
-  }
-
-  // ── 4. Config/env credentials (Tier 1 only, always tried as last resort) ─
-  // This runs whether or not a creds file was present — the file might have
-  // existed but contained wrong credentials, so we must still fall through to
-  // the global config/env credentials before giving up on Tier 1.
-  if (tierInfo.tier === 1) {
-    const email    = process.env.FB_EMAIL    || global.config?.EMAIL;
-    const password = process.env.FB_PASSWORD || global.config?.PASSWORD;
-    if (email && password) {
-      try {
-        const newApi = await loginAsync({ email, password }, opts);
         const uid    = newApi && newApi.getCurrentUserID ? newApi.getCurrentUserID() : null;
         if (uid && uid !== "0") return { newApi, stateFullPath, altFullPath };
       } catch (_) {}
@@ -348,12 +310,12 @@ async function forceTierSwitch(api, reason) {
     notifyAdmins(api,
       `✅ HEALTH MONITOR: switched to Tier ${tierInfo.tier} successfully.\nBot restarting...`
     );
-    // S2-02: Stop old api's nkxfcaModernizer timers (health broadcast, cache
+    // Stop the old API's modernizer timers (health broadcast, cache
     // flush, etc.) before the process exits so they don't fire during the
     // RESTART_DELAY window against a now-stale api reference.
     try {
-      if (typeof api.__nkxModernizerStop === 'function') {
-        api.__nkxModernizerStop().catch(() => {});
+      if (typeof api.__zaoFcaModernizerStop === 'function') {
+        api.__zaoFcaModernizerStop().catch(() => {});
       }
     } catch (_) {}
     // Lock the flag so no new relogin attempt can start during the exit window

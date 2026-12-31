@@ -42,7 +42,8 @@ ZAO is a multi-account Facebook Messenger chatbot with:
 - ~60+ active commands across Arabic and English
 
 **Runtime**: Node.js 20.x  
-**Facebook API**: `@neoaz07/nkxfca` (unofficial MQTT-based Facebook Chat API)  
+**Facebook API**: `@eryxenxdev/fca-v2` (MQTT-based Facebook Chat API)
+**Messenger companion**: `messengerlibmob` shares the selected AppState cookies; E2EE is gated until upstream Signal send/receive support is complete.
 **Database**: SQLite3 via Sequelize ORM (optional MongoDB via Mongoose)  
 **Config source of truth**: `ZAO-SETTINGS.json`  
 **Session cookies**: `ZAO-STATE.json` (tier 1), `ZAO-STATE2.json` … `ZAO-STATE5.json`
@@ -72,7 +73,7 @@ Main.js (port 5000 — web panel, always running)
 2. Initialize SQLite database (Sequelize sync)
 3. Load all commands from `SCRIPTS/ZAO-CMDS/` (dynamic `require`, `execSync npm install` with 90s timeout if `package.json` found per command)
 4. Load all events from `SCRIPTS/ZAO-EVTS/`
-5. Attempt Facebook login (Emalogin → `@neoaz07/nkxfca`) using tier 1 cookies
+5. Attempt Facebook login (Emalogin → `@eryxenxdev/fca-v2`) using tier cookies
 6. On login success: start listen loop, MQTT health check, session guard, account health monitor, stealth engine
 7. On login failure: try next tier (2→3→4→5); after all exhausted, wait 3 minutes and retry from tier 1 indefinitely
 
@@ -730,7 +731,7 @@ All `require()` calls inside the send path use lazy caching (load once on first 
 
 1. Read active tier from `data/active-tier.json`
 2. Load the corresponding `ZAO-STATE.json` file
-3. Call `@neoaz07/nkxfca`'s `login({ appState })` to restore the session
+3. Call `@eryxenxdev/fca-v2`'s `login({ appState })` to restore the session once
 4. If login fails (expired cookies, checkpoint, etc.): call `forceTierSwitch()` to increment tier and retry
 5. After all tiers exhausted: wait 3 minutes, reset tier to 1, retry — **never exits**
 
@@ -816,9 +817,9 @@ Monitors MQTT silence (no incoming messages):
 - Uses rotating UA from the stealth engine pool
 - Timer uses `.unref()` to avoid blocking clean shutdown
 
-### `includes/nkxfcaModernizer.js`
+### `ZAO-ENGINE/fcaModernizer.js`
 
-Patches the `@neoaz07/nkxfca` API client to handle auth errors:
+Wraps the FCA v2 API client to handle auth errors:
 - Intercepts MQTT errors with keywords: checkpoint, session expired, not-authorized, cookie
 - Routes them to `global._triggerAutoRelogin()` instead of crashing
 
