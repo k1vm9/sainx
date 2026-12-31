@@ -307,7 +307,8 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       const _origSend = api.sendMessage.bind(api);
       const _loggingApi = Object.assign(Object.create(api), {
         sendMessage: async function (msg, tid, ...rest) {
-          const preview = (() => {
+          const encrypted = event.e2ee || api.messenger?.wantsEncrypted(msg, tid, rest.find(x => typeof x === "string"));
+          const preview = encrypted ? "[encrypted]" : (() => {
             try {
               return typeof msg === "string" ? msg : (msg && msg.body ? msg.body : JSON.stringify(msg));
             } catch (_) { return ''; }
@@ -331,7 +332,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
             chalk.hex("#aaaaaa")("[" + commandName + "] → ") +
             chalk.hex("#ffffff")(preview.slice(0, 300))
           );
-          if (!api.__zaoFcaModernized && humanTyping) {
+          if (!encrypted && !api.__zaoFcaModernized && humanTyping) {
             const delay = humanTyping.calcDelay(preview || '');
             if (delay > 0) await humanTyping.simulateTyping(api, tid || threadID, delay);
           }
@@ -347,7 +348,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
           ? chalk.bold.hex("#ff4444")(" [BOT ADMIN]") : "") +
         chalk.hex("#ffffff")(" → ") +
         chalk.bold.hex("#ffff00")(commandName) +
-        (args.length ? chalk.hex("#cccccc")(" " + args.join(" ")) : "")
+        (!event.e2ee && args.length ? chalk.hex("#cccccc")(" " + args.join(" ")) : "")
       );
 
       Obj.api = _loggingApi;
@@ -384,7 +385,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       });
       // [FIX Djamel] — cooldown now set BEFORE command.run (above), so
       // we don't double-write here. Kept the comment for future readers.
-      if (DeveloperMode === true)
+      if (!event.e2ee && DeveloperMode === true)
         logger(
           global.getText(
             "handleCommand",

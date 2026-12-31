@@ -18,6 +18,7 @@ const { loginAsync, normalizeLoginOptions } = require("../fcaClient");
 const fs             = require("fs-extra");
 const path           = require("path");
 const parseAppState  = require("./parseAppState");
+const { workerTiers } = require("./workerTiers");
 const { patchCookieApi } = require("../zaoCookiePatcher");
 // [FIX Djamel] — atomic writes for tier-state files. A torn write here
 // would lose the active-tier marker AND corrupt the cookie file, forcing
@@ -30,6 +31,7 @@ const { atomicWriteFileSync } = (() => {
 // ── Tier persistence (mirrors logic in Emalogin/index.js) ────────────────────
 const TIER_PERSIST_FILE = path.join(process.cwd(), "data", "active-tier.json");
 function writePersistedTier(tier) {
+  if (process.env.BOT_TIER) return;
   try {
     fs.ensureDirSync(path.dirname(TIER_PERSIST_FILE));
     atomicWriteFileSync(TIER_PERSIST_FILE, JSON.stringify({ tier, ts: new Date().toISOString() }, null, 2), "utf-8");
@@ -89,8 +91,8 @@ function _buildTiers() {
 // Callers should use getTiers() instead of TIERS directly.
 let _tiersCache = null;
 function getTiers() {
-  if (!_tiersCache) _tiersCache = _buildTiers();
-  return _tiersCache;
+  if (!_tiersCache) _tiersCache = process.env.BOT_TIER ? ALL_TIERS : _buildTiers();
+  return workerTiers(_tiersCache);
 }
 // Keep TIERS as a live proxy for backwards compatibility with any code that
 // directly references the variable. It will always reflect the current limit.
@@ -291,6 +293,7 @@ async function forceTierSwitch(api, reason) {
 
   const { newApi, stateFullPath, altFullPath } = loginResult;
   try {
+    api.messenger?.close();
     const freshState = newApi.getAppState ? newApi.getAppState() : [];
     saveState(stateFullPath, altFullPath, freshState);
     retryCount               = 0;
@@ -448,6 +451,7 @@ async function autoRelogin(api, reason) {
   const { newApi, stateFullPath, altFullPath } = loginResult;
 
   try {
+    api.messenger?.close();
     const freshState = newApi.getAppState ? newApi.getAppState() : [];
     saveState(stateFullPath, altFullPath, freshState);
 

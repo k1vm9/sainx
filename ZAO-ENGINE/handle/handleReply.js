@@ -50,7 +50,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies, globalData
       const _origSend = api.sendMessage.bind(api);
       const _wrappedApi = Object.assign(Object.create(api), {
         sendMessage: async function (msg, tid, ...rest) {
-          if (humanTyping) {
+          if (!event.e2ee && humanTyping) {
             const delay = humanTyping.calcDelay(msg);
             if (delay > 0) await humanTyping.simulateTyping(api, tid || threadID, delay);
           }

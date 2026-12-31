@@ -74,11 +74,15 @@ function patch(api) {
   api.sendMessage = async function pipelinedSend(msg, threadID, callback, messageID) {
     const tid = String(threadID || "");
     const uid = String(global.botUserID || "BOT");
+    const replyID = typeof callback === "string" ? callback : messageID;
+    const encrypted = api.messenger?.wantsEncrypted(msg, threadID, replyID);
 
     // ── Step 1: Drain guard ────────────────────────────────────────────────
     if (global.__draining === true) {
       _log("Send blocked — graceful shutdown in progress", true);
-      if (typeof callback === "function") callback(new Error("draining"), null);
+      const cb = typeof callback === "function" ? callback : messageID;
+      if (typeof cb === "function") cb(new Error("draining"), null);
+      else if (encrypted) throw new Error("Encrypted send blocked during shutdown");
       return;
     }
 
@@ -88,9 +92,12 @@ function patch(api) {
       if (!_dgMod) _dgMod = require("./duplicateGuard");
       const body = typeof msg === "string" ? msg : (msg?.body || "");
       if (body && typeof _dgMod.isDuplicateOutgoing === "function") {
-        if (_dgMod.isDuplicateOutgoing(tid, body)) {
+        // Keep decrypted text out of the duplicate guard's in-memory keys.
+        const key = encrypted ? require("node:crypto").createHash("sha256").update(body).digest("hex") : body;
+        if (_dgMod.isDuplicateOutgoing(encrypted ? "e2ee:" + tid : tid, key)) {
           _log(`Duplicate blocked — thread ${tid}`, true);
-          if (typeof callback === "function") callback(null, { deduplicated: true });
+          const cb = typeof callback === "function" ? callback : messageID;
+          if (typeof cb === "function") cb(null, { deduplicated: true });
           return;
         }
       }
@@ -111,7 +118,7 @@ function patch(api) {
 
     // ── Step 4: Human typing simulation ───────────────────────────────────
     // Skip if fcaModernizer already wraps this api (it handles typing internally)
-    if (!api.__zaoFcaModernized) {
+    if (!encrypted && !api.__zaoFcaModernized) {
       try {
         if (!_htMod) _htMod = require("./humanTyping");
         if (_htMod && typeof _htMod.calcDelay === "function") {

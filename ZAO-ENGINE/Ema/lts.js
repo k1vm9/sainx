@@ -317,20 +317,22 @@ function jsonStringifyColor(obj, filter, indent, level) {
 
 
 function message(api, event) {
+ const destination = event.e2ee ? event.chatJid : event.threadID;
  async function sendMessageError(err) {
   if (typeof err === "object" && !err.stack)
    err = utils.removeHomeDir(JSON.stringify(err, null, 2));
   else
    err = utils.removeHomeDir(`${err.name || err.error}: ${err.message}`);
-  return await api.sendMessage(utils.getText("utils", "errorOccurred", err), event.threadID, event.messageID);
+  return await api.sendMessage(utils.getText("utils", "errorOccurred", err), destination, event.messageID);
  }
  return {
   send: async (form, callback) => {
    try {
     global.statusAccountBot = 'good';
-    return await api.sendMessage(form, event.threadID, callback);
+    return await api.sendMessage(form, destination, callback);
    }
    catch (err) {
+    if (event.e2ee) throw err;
     if (JSON.stringify(err).includes('spam')) {
      setErrorUptime();
      throw err;
@@ -340,9 +342,10 @@ function message(api, event) {
   reply: async (form, callback) => {
    try {
     global.statusAccountBot = 'good';
-    return await api.sendMessage(form, event.threadID, callback, event.messageID);
+    return await api.sendMessage(form, destination, callback, event.messageID);
    }
    catch (err) {
+    if (event.e2ee) throw err;
     if (JSON.stringify(err).includes('spam')) {
      setErrorUptime();
      throw err;
@@ -356,6 +359,7 @@ function message(api, event) {
     return await api.setMessageReaction(emoji, messageID, callback, true);
    }
    catch (err) {
+    if (event.e2ee) throw err;
     if (JSON.stringify(err).includes('spam')) {
      setErrorUptime();
      throw err;

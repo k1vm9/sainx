@@ -231,7 +231,7 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
     // L-02: RAW trace is development-only — guard with DEBUG_RAW flag so production
     // logs don't flood with PII (senderID) on every message. Set DEBUG_RAW=1 in
     // env or global.config.debugRaw=true to enable.
-    if (process.env.DEBUG_RAW === '1' || global.config?.debugRaw === true) {
+    if (!event.e2ee && (process.env.DEBUG_RAW === '1' || global.config?.debugRaw === true)) {
       if (_isDM || event.type === "message" || event.type === "message_reply") {
         console.log(
           chalk.bold.hex("#ff9900")("[RAW] ") +
@@ -291,7 +291,7 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
           const isAdmin   = (global.config.ADMINBOT || []).map(String).includes(senderID);
           const senderName = global.data.userName.get(senderID) || `User[${senderID}]`;
           const source    = isGroup ? `GROUP[${threadID}]` : `DM[${senderID}]`;
-          const msgText   = event.body || "(no text / attachment)";
+          const msgText   = event.e2ee ? "[encrypted]" : event.body || "(no text / attachment)";
           const adminTag  = isAdmin ? chalk.bold.hex("#ff4444")(" [BOT ADMIN]") : "";
 
           console.log(
@@ -307,36 +307,38 @@ module.exports = function({ api, models, globalData, usersData, threadsData }) {
           // ── Track live stats + group activity ──────────────────────────
           try { if (_liveStats)    _liveStats.trackMessage(); }    catch (_) {}
 
-          // ── Online Presence Engine — queue thread for seen if bot is offline ──
-          try {
-            const pe = require('./OnlinePresenceEngine');
-            if (typeof pe.queueForSeen === 'function') pe.queueForSeen(event.threadID);
-          } catch (_) {}
+          if (!event.e2ee) {
+            // ── Online Presence Engine — queue thread for seen if bot is offline ──
+            try {
+              const pe = require('./OnlinePresenceEngine');
+              if (typeof pe.queueForSeen === 'function') pe.queueForSeen(event.threadID);
+            } catch (_) {}
 
-          // ── Human Activity Simulator — record real activity ────────────────
-          try {
-            const hs = require('./HumanActivitySimulator');
-            if (typeof hs.recordRealActivity === 'function') {
-              hs.recordRealActivity(event.threadID, event.body || '');
-            }
-          } catch (_) {}
+            // ── Human Activity Simulator — record real activity ────────────────
+            try {
+              const hs = require('./HumanActivitySimulator');
+              if (typeof hs.recordRealActivity === 'function') {
+                hs.recordRealActivity(event.threadID, event.body || '');
+              }
+            } catch (_) {}
 
-          // ── humanTyping adaptive engine — prime incoming context ───────────
-          // Lets the adaptive typing engine know the length of the incoming
-          // message so the NEXT calcDelay() for this thread includes a realistic
-          // "reading time" before composing the reply.
-          try {
-            const ht = require('./humanTyping');
-            if (typeof ht.recordIncoming === 'function') {
-              ht.recordIncoming(event.threadID, event.body || '');
-            }
-          } catch (_) {}
+            // ── humanTyping adaptive engine — prime incoming context ───────────
+            // Lets the adaptive typing engine know the length of the incoming
+            // message so the NEXT calcDelay() for this thread includes a realistic
+            // "reading time" before composing the reply.
+            try {
+              const ht = require('./humanTyping');
+              if (typeof ht.recordIncoming === 'function') {
+                ht.recordIncoming(event.threadID, event.body || '');
+              }
+            } catch (_) {}
 
-          try {
-            if (global._stealthEngine) {
-              await global._stealthEngine.handleIncoming(String(event.threadID || ''));
-            }
-          } catch (_) {}
+            try {
+              if (global._stealthEngine) {
+                await global._stealthEngine.handleIncoming(String(event.threadID || ''));
+              }
+            } catch (_) {}
+          }
           // ── Anti-spam protection (ZAO Protection Layer) ────────────────────
           try {
             const _antispam = require('./protection/antispam');

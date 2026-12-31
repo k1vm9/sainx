@@ -327,18 +327,6 @@ async function onBot({ models }) {
     _api.notes         = require('./ZAO-ENGINE/messengerNotes')(_df, _api, _ctx);
     logger.log([{ message: '[ APIS ]: ', color: ['red', 'cyan'] }, { message: 'FCA v2 extension APIs wired ✓ (pin, gcrule, friend, follow, comment, story, notes)', color: 'white' }]);
 
-    try {
-      await require('./ZAO-ENGINE/messengerSession').initialize(_api.getAppState());
-      logger.log([
-        { message: '[ Messenger ]: ', color: ['red', 'cyan'] },
-        { message: 'Companion cookie session ready; E2EE remains unavailable until upstream Signal send/receive is complete.', color: 'yellow' }
-      ]);
-    } catch (messengerError) {
-      logger.log([
-        { message: '[ Messenger ]: ', color: ['red', 'cyan'] },
-        { message: `Companion session unavailable; E2EE is disabled: ${messengerError.message}`, color: 'yellow' }
-      ]);
-    }
   } catch (e) {
     logger.log([
       { message: '[ Login ]: ', color: ['red', 'cyan'] },
@@ -350,11 +338,6 @@ async function onBot({ models }) {
   global.botUserID = _api.getCurrentUserID ? _api.getCurrentUserID() : '';
   global._botApi   = _api;   // exposed so timers/keepAlive/health modules can reach the live API
 
-  // ── Centralised send pipeline ─────────────────────────────
-  try {
-    require('./ZAO-ENGINE/sendPipeline').patch(_api);
-  } catch (_) {}
-
   // ── Session warm-up (rate-limits sends after fresh login) ─
   try {
     const wm = require('./ZAO-ENGINE/SessionWarmupManager');
@@ -363,7 +346,7 @@ async function onBot({ models }) {
 
   // ── ZAO-ENGINE behavioral protection layers ───────────────
   // humanTyping, outgoingThrottle, duplicateGuard are handled inside
-  // sendPipeline above. These are the layers sendPipeline doesn't cover:
+  // sendPipeline below. These are the layers sendPipeline doesn't cover:
   //   - stealth: FB endpoint rotation every 8-20 min (session keep-alive)
   //   - antiDetection: jitter on reactions/unsend + UA rotation
   //   - humanReadReceipt: delayed mark-as-read (800-3500ms)
@@ -371,6 +354,14 @@ async function onBot({ models }) {
   try { require('./ZAO-ENGINE/antiDetection').start(_api); } catch (_) {}
   try { require('./ZAO-ENGINE/humanReadReceipt').start(_api); } catch (_) {}
   // (keepAlive and sessionGuard are started individually further below)
+
+  // Install the encrypted route inside the existing send pipeline. Only
+  // start the companion once command handlers and the classic listener exist.
+  const messenger = require('./ZAO-ENGINE/messenger/bridge').installMessenger(
+    _api, require('./ZAO-ENGINE/messengerSession')
+  );
+  require('./ZAO-ENGINE/sendPipeline').patch(_api);
+  process.once('exit', messenger.close);
 
   // ── Set API options ───────────────────────────────────────
   _api.setOptions({
@@ -1914,7 +1905,7 @@ async function onBot({ models }) {
         // ── Protection status ─────────────────────────────────────────────────
         if (pathname === '/bot/protection/status' && method === 'GET') {
           try {
-            const payload = { ts: new Date().toISOString() };
+            const payload = { ts: new Date().toISOString(), messenger: messenger.getStatus() };
 
             try { payload.rateLimit      = require('./ZAO-ENGINE/EnhancedRateLimiter').getStatus();      } catch (_) {}
             try { payload.requestPacing  = require('./ZAO-ENGINE/RequestPacingEngine').getStatus();      } catch (_) {}
@@ -2575,9 +2566,10 @@ async function onBot({ models }) {
     // Skip low-value event types
     if (['typ', 'read_receipt', 'presence'].some(t => t == message['type'])) return;
 
-    if (global['config']['DeveloperMode'] === true) console.log(message);
-
-    return handleListen(message);
+    return messenger.fromFca(message, event => {
+      if (!event.e2ee && global.config.DeveloperMode === true) console.log(event);
+      return handleListen(event);
+    });
   }
 
   // Start listening (gen-guarded so any future zombie listener is silenced).
@@ -2596,6 +2588,12 @@ async function onBot({ models }) {
 
   global['client']['api'] = _api;
   global._botApi          = _api;   // keep reference fresh after listen starts
+
+  // The companion must not advance the MQTT watchdog or start a second
+  // classic listener. A CAT/transport failure cannot block FCA startup.
+  messenger.start(handleListen).catch(() => {
+    console.warn('[Messenger] Could not start companion for the selected account.');
+  });
 
   // ── دالة إعادة تشغيل المستمع للـ MQTT Health Check ────────
   // Funnel through safeRestartListener so we can never end up with two
@@ -3044,6 +3042,7 @@ async function onBot({ models }) {
       { message: `Stage 2: flushing locks/motors/state then saving cookies.`, color: 'white' }
     ]);
 
+    messenger.close();
     // ── Stage 2a: flush all module-owned state ──
     // Flush nm locks first — debounced writes settle onto disk.
     try { require('./ZAO-ENGINE/nameLocks').flush(); } catch (_) {}

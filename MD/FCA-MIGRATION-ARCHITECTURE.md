@@ -1,83 +1,104 @@
-# FCA and Messenger E2EE Migration Architecture
+# FCA and the Messenger linked device
 
-## Goals
+ZAO uses `@eryxenxdev/fca-v2` for the Facebook account, ordinary messages and
+one classic MQTT listener. `messengerlibmob` runs as a companion for that
+account. A working classic bot stays available even if the companion fails.
 
-- Replace `@neoaz07/nkxfca` with `@eryxenxdev/fca-v2` as the only classic FCA API and MQTT listener.
-- Use the `main` branch of `Kunboruto20/messengerlibmob` for Messenger cookie/CAT session setup and the linked-device E2EE transport.
-- Preserve ZAO's command, event, panel, tier-cookie, and watchdog contracts.
-- Never run two FCA logins or two listeners for one selected account in a process.
-- Do not advertise E2EE as available until the upstream Signal/session and receive path are implemented and live-tested.
+**Current limit.** The lockfile resolves `Kunboruto20/messengerlibmob` to
+`adc3435cf6bdd094e25b52f702a334803d4186ae`. That client emits raw frames,
+and its encryption engine requires an established recipient session. The
+revision does not establish those sessions or emit decoded incoming messages.
+A successful transport connection alone does not establish live E2EE.
 
-## Implementation status
+## Deployment
 
-- FCA v2 is now the sole classic FCA dependency. Login is AppState-only and single-flight per process; the API adapter reads extension defaults from `api.ctx.defaultFuncs`.
-- After FCA login, ZAO initializes one `MessengerClient` with the same cookies and memoizes its Messenger CAT/session login. It does not register a linked device or start a second transport while upstream Signal send/receive support is incomplete.
-- Credential-based Facebook login and its UI/configuration paths have been removed. The Messenger session bootstrap is implemented; end-to-end encrypted messaging remains intentionally unavailable pending the release gate below.
+The companion starts automatically. On first use it attempts to register a
+linked device for the account. Use one running instance per Facebook UID.
+Keep the device directory on a private persistent volume across redeploys.
+Never commit, serve, log or share its contents.
 
-## Upstream findings (2026-12-31)
+| Environment variable | Default | Effect |
+| --- | --- | --- |
+| `ZAO_E2EE` | enabled | Set to `0` to skip Messenger bootstrap and device registration. Explicit encrypted routes will reject sends. |
+| `ZAO_MESSENGER_DIR` | `data/messenger` | Directory for one private device JSON file per UID. Set this to a persistent path on ephemeral hosts. |
+| `ZAO_MESSENGER_TRACK_MAIN` | off | Set to `1` to resolve the upstream main branch when a bot process starts. |
+| `ZAO_E2EE_THREADS` | empty | Comma-separated numeric DM IDs or Messenger addresses to require encryption for ordinary sends to those destinations. |
 
-- `@eryxenxdev/fca-v2@1.4.5` accepts appstate arrays or cookie headers, exposes the GoatBot-compatible methods/events, and provides `api.ctx.defaultFuncs` after login. It does not provide E2EE.
-- `messengerlibmob` `main` was fetched at `adc3435cf6bdd094e25b52f702a334803d4186ae`. It accepts a logged-in cookie session, loads Messenger CAT data, and registers a linked E2EE device. Its README still lists live Signal session bootstrap/send/receive as incomplete. The current client emits raw frames, while send requires an externally established Signal session.
-- `messengerlibmob` is not published to npm; consume the repository's `main` branch as a Git dependency and refresh the lockfile from that branch deliberately.
-- The two libraries have separate protocol clients. They must share the same selected account's existing cookies; do not submit email/password to either client or invoke the FCA tier-selection flow twice. Messenger CAT/device setup is a cookie-session bootstrap, not a second credential login.
+The Git dependency in package.json points to main, but restarting Node does
+not update a locked installation. Tracking main opts into executing new
+third-party JavaScript with the bot's privileges and account access. Enable
+it only if you trust the upstream and its dependencies. The updater resolves
+a commit, uses npm with lifecycle scripts disabled in an isolated staging
+directory, and caches each revision under `node_modules/.cache/zao-messenger`.
+It leaves the project manifest, lockfile and installed dependency alone.
+Network, install and export-check failures fall back to the installed copy.
+The export check cannot guarantee future event or session compatibility.
+To roll back, unset the tracking flag and restart. No live client is hot-swapped.
 
-## Target architecture
+## Lifecycle
 
-```text
-Main.js watchdog
-  └─ one ZAO.js process per selected account/tier
-       ├─ SessionCoordinator
-       │    ├─ choose one AppState source (tier main, then its alt only on failure)
-       │    ├─ FCA v2 login once; validate UID; save refreshed cookies
-       │    └─ expose one API and one MQTT listener to ZAO
-       ├─ ZAO API compatibility layer
-       │    ├─ preserve event/message signatures used by commands and handlers
-       │    ├─ wire existing extension API factories with api.ctx.defaultFuncs
-       │    └─ central send pipeline and existing health/reconnect ownership
-       └─ Messenger companion (separate client, same AppState cookies)
-            ├─ one MessengerClient per process/account; login once
-            ├─ register/reuse one persisted device and connect only after E2EE gate passes
-            └─ E2EE send/receive is disabled until Signal session bootstrap,
-               frame decoding, durable state, and live round-trip tests pass
+1. The launcher selects workers. A dedicated Tier 2 worker does not write
+   the primary tier marker, and the primary worker skips a dedicated Tier 2
+   during startup and recovery. Keep separate UIDs in different active tiers.
+2. `Emalogin` selects AppState and performs FCA login. The existing listener
+   coordinator owns classic MQTT and its restarts.
+3. `ZAO.js` installs the encrypted route inside the normal send pipeline.
+   After command handlers and MQTT are attached, the companion reads the
+   same API's current AppState. Concurrent starts share a promise.
+   `MessengerClient.login()` fetches Messenger's crypto auth token (CAT)
+   with those cookies. It never performs another FCA login or starts
+   `MqttLane`. The cookie UID, FCA UID and Messenger session must agree.
+4. `messengerSession.js` supplies `createWhalibmobEngine()` and restores
+   saved key buffers through `device.fromJSON()`. Only a missing identity
+   triggers registration. The device file is written atomically with mode
+   0600 on POSIX. Corrupt or mismatched records stop the companion. They
+   are not silently overwritten. Device persistence covers the upstream
+   `saveDevice()` format, which currently omits Signal ratchet state.
+5. Only the encrypted transport reconnects on socket failure. It uses the
+   same engine, CAT session and device, with increasing delays and bounded
+   operations. CAT refresh uses the companion's existing session.
+   Shutdown or a successful account switch disconnects the companion,
+   cancels retries and ignores events from old clients.
+
+## Routing contract
+
+Decoded `message` events enter the same listener and permission checks as
+FCA. Raw `frame` events only increment a counter. The adapter accepts
+numeric IDs, Messenger JIDs and common message/key objects, drops self
+echoes and de-duplicates recent IDs across both transports. It keeps numeric
+FCA thread and sender IDs and marks encrypted messages with `e2ee` and
+`chatJid`. Encrypted message IDs are opaque handles. Keep the entire handle
+for reactions, queued callbacks and replies.
+
+Normal command replies inherit the encrypted destination across asynchronous
+work. For explicit sends, use one of these forms.
+
+```js
+await api.sendE2EEMessage("hello", peerID);
+await api.sendMessage("hello", peerID + "@msgr");
+await api.sendMessage({ body: "hello", e2ee: true }, peerID);
 ```
 
-## Login-once and lifecycle invariants
+Ordinary numeric sends outside an encrypted event still use FCA unless
+configured in `ZAO_E2EE_THREADS`. Encrypted operations never fall back to
+classic sends. Missing recipient sessions, unsupported media uploads, edits
+and unsends fail explicitly. Text, mentions, reactions and already prepared
+media descriptors use the upstream public methods. Reply metadata is passed
+through, but this version does not encode quotes. A returned write is not a
+delivery receipt. Missing message IDs remain null.
 
-1. `Main.js` owns process creation; it must not start a second process for the same tier/session.
-2. The coordinator chooses a single cookie source and calls FCA v2 once. It only advances to the same tier's alternate cookie file after a definitive failure; it never falls through to credential login.
-3. No legacy `nkxfca` login helper, pre-login monkey patch, built-in anti-suspension singleton, or second `listenMqtt` invocation remains.
-4. The Messenger companion is constructed once after FCA login, receives `api.getAppState()`, and memoizes its `login()` promise. Call `registerDevice()` only after that session is ready; since a session exists, its implicit login path must not run. Persist the device identity and reuse it on process restart.
-5. Only ZAO's listener coordinator owns standard MQTT reconnects (`autoReconnect` is disabled in FCA v2 options). The companion must not start a second classic listener. Its separate Noise/E2EE transport is started only when the capability gate is enabled.
-6. Relogin stops both transports, clears their references, then requests one controlled process restart. Retries are serialized and single-flight.
+## Verification
 
-## Adapter and compatibility boundary
+Run `npm test` for offline lifecycle, routing, updater and failure tests.
+In the panel open **الحماية → تشفير ماسنجر (E2EE)**. The authenticated
+`/api/protection/status` response also includes `messenger`.
+`transportConnected` means the socket handshake succeeded. `frames`
+counts raw frames. `received` counts accepted decoded events. `submitted`
+counts resolved writes. `e2eeReady` is true only if the connected client
+explicitly reports readiness. It is never inferred from cookie login.
 
-- Replace the package import behind `ZAO-ENGINE/fcaClient.js`; leave application modules importing the stable local adapter.
-- Keep `Emalogin` responsible for tier selection, cookie parsing, persistence, and account metadata, but make its calls AppState-only.
-- Use `api.ctx.defaultFuncs` (the v2 shape) when wiring existing extension factories. Avoid package-private imports and monkey patches.
-- Retain only compatibility shims that are actually missing from v2. Validate required API methods at startup and fail with a clear error instead of silently skipping integrations.
-- Verify `listenMqtt`, send, thread/user APIs, cookie refresh, stop-listening, reaction, reply, and event mapping before removing old-client code.
-- Remove obsolete nkxfca patcher, anti-suspension internals, and cache adapters only after references are migrated. Keep ZAO's own independent send pacing, session guard, and watchdog unless separately proven incompatible.
-
-## E2EE boundary and release gate
-
-The Messenger companion owns its own CAT, linked-device identity, Noise transport, and Signal sessions. It is not an API replacement for FCA commands. Store its device/session material separately from FCA cookies with restrictive local file permissions; never log cookies, CATs, private keys, or ciphertext payloads.
-
-Do not enable automatic encryption or route ordinary FCA sends through Messenger E2EE. The inspected `main` source has no complete recipient-prekey/session bootstrap or decoded inbound message pipeline, so doing so would risk losing or falsely claiming to protect messages. Before enabling E2EE, require:
-
-- upstream-supported Signal session creation with a real recipient;
-- incoming frame decoding/decryption and event mapping;
-- device and ratchet persistence/recovery tests;
-- a live-account send/receive round trip, including reconnect and duplicate-delivery checks;
-- explicit per-thread opt-in and a clear plaintext fallback policy.
-
-Until those conditions pass, the companion can be integrated behind a disabled feature flag for session/device groundwork, but its UI and logs must say E2EE is unavailable rather than initialized.
-
-## Migration and verification sequence
-
-1. Add this architecture note and record the exact Messenger `main` revision.
-2. Replace the FCA dependency and login adapter; preserve AppState tier behavior and guarantee one API/listener per process.
-3. Run dependency audit, syntax checks, method-contract checks, and focused tests for login single-flight, cookie persistence, event normalization, and listener shutdown.
-4. Integrate the Messenger companion using the same cookie source; test CAT session login once. Defer linked-device registration and transport until upstream Signal support and the E2EE release gate pass.
-5. Remove obsolete nkxfca-only modules and references; run the app's available tests and verify startup does not initialize a duplicate listener.
-6. Enable E2EE only after the upstream implementation satisfies the release gate above with live validation.
+After an upstream update, check a consenting test conversation. Send a
+unique command from the peer, verify a single encrypted reply on the
+peer's device, then restart the bot and check that its linked device is
+reused. Repeat after a socket reconnect. A live round trip still needs
+verification even when the offline suite passes.
