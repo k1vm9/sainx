@@ -6,6 +6,7 @@
 - **Panel password**: set `PANEL_PASSWORD` env var (default: `SainxSain`)
 - **Bot config**: `ZAO-SETTINGS.json`
 - **Facebook session**: `ZAO-STATE.json` (AppState / cookies)
+- **Runtime state**: Session credentials, backups, caches, and per-user data are local-only and excluded from Git; configure them after deployment.
 
 ## Stack
 - **Runtime**: Node.js 20.x
