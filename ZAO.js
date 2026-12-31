@@ -836,7 +836,7 @@ async function onBot({ models }) {
   //  Internal Panel API Server — port 3001 (localhost only)
   // ══════════════════════════════════════════════════════════
   // ── Motor state persistence helpers ──────────────────────────
-  // Delegates to includes/motorPersist so chat command (engine.js /
+  // Delegates to ZAO-ENGINE/motorPersist so chat command (engine.js /
   // motor2.js), panel REST endpoints, and graceful shutdown all share
   // the SAME serialization shape. Old inline saves stripped
   // randomTime/randomRange — random-interval mode came back as fixed
@@ -2979,7 +2979,7 @@ async function onBot({ models }) {
   }());
 
   // ─── 7. MQTT silence watchdog ──────────────────────────────
-  // Handled by includes/mqttHealthCheck.js (started above at step 6).
+  // Handled by ZAO-ENGINE/mqttHealthCheck.js (started above at step 6).
   // That module uses global['_restartListener'] which is defined at line ~907.
   // Duplicate inline watchdog removed to prevent two simultaneous listenMqtt
   // calls that caused the bot to process every message twice.

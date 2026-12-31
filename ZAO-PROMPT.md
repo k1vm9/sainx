@@ -1,5 +1,7 @@
 # ZAO Bot — Complete Implementation Prompt
 > **Purpose**: Use this document as the single authoritative reference when rebuilding, porting, or extending ZAO in another codebase. Every command, internal system, security layer, web panel tab, data schema, and architectural decision is described precisely enough to reimplement them from scratch.
+>
+> **Current source paths**: `includes/...` paths in this historical reference describe the previous layout; active modules are under `ZAO-ENGINE/`. The unused `_includes/` copy and `_archive/` directory are not part of the project.
 
 ---
 

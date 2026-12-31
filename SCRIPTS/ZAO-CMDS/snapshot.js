@@ -22,10 +22,10 @@ const KEY_FILES = [
   'ZAO-SETTINGS.json',
   'ZAO.js',
   'Main.js',
-  'includes/listen.js',
-  'includes/protection/antispam.js',
-  'includes/protection/rateLimit.js',
-  'includes/labyrinth/Labyrinth.js',
+  'ZAO-ENGINE/listen.js',
+  'ZAO-ENGINE/protection/antispam.js',
+  'ZAO-ENGINE/protection/rateLimit.js',
+  'ZAO-ENGINE/labyrinth/Labyrinth.js',
 ];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

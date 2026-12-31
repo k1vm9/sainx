@@ -23,7 +23,7 @@
 - `SCRIPTS/ZAO-EVTS/` — event handlers
 - `webpanel/zao-server.js` — Express SSR panel (12 tabs)
 - `webpanel/zao-devhub.js` — AI DevHub (5 agents)
-- `includes/` — core library: login, labyrinth (E2EE), protection, utils
+- `ZAO-ENGINE/` — core library: login, labyrinth (E2EE), protection, utils
 - `DB/` — Sequelize/Mongoose models and controllers
 - `ZAO-SETTINGS.json` — all bot configuration (source of truth)
 - `ZAO-STATE.json` — active Facebook session cookies (tier 1)

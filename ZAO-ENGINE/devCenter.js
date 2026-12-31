@@ -131,16 +131,17 @@ function loadContextFiles(prompt) {
   }
 
   if (kw('stealth','human','simulation','delay','typing')) {
-    addFile('includes/stealthEngine.js');
-    addFile('includes/humanStealth.js');
+    addFile('ZAO-ENGINE/stealthEngine.js');
+    addFile('ZAO-ENGINE/stealthEngineV2.js');
+    addFile('ZAO-ENGINE/HumanActivitySimulator.js');
   }
 
   if (kw('database','db','sqlite','mongo','sequelize')) addFile('DB/index.js');
-  if (kw('health','mqtt health','reconnect'))            addFile('includes/mqttHealthCheck.js');
-  if (kw('listen','message handler','dispatch'))         addFile('includes/listen.js');
-  if (kw('devcenter','dev center','github'))             addFile('includes/devCenter.js');
-  if (kw('e2ee','labyrinth','encrypt','signal'))         addFile('includes/labyrinth/index.js');
-  if (kw('human sim','activity sim'))                    addFile('includes/HumanActivitySimulator.js');
+  if (kw('health','mqtt health','reconnect'))            addFile('ZAO-ENGINE/mqttHealthCheck.js');
+  if (kw('listen','message handler','dispatch'))         addFile('ZAO-ENGINE/listen.js');
+  if (kw('devcenter','dev center','github'))             addFile('ZAO-ENGINE/devCenter.js');
+  if (kw('e2ee','labyrinth','encrypt','signal'))          addFile('ZAO-ENGINE/labyrinth/index.js');
+  if (kw('human sim','activity sim'))                    addFile('ZAO-ENGINE/HumanActivitySimulator.js');
 
   const fileMatches = prompt.match(/[\w./\\-]+\.(js|json|md|txt|lang)/g) || [];
   fileMatches.forEach(f => addFile(f.replace(/\\/g, '/')));

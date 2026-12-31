@@ -66,9 +66,9 @@ ZAO.js (child process)
 | `webpanel/zao-devhub.js` | AI DevHub (5 agents) |
 | `ZAO-SETTINGS.json` | All bot configuration (source of truth) |
 | `ZAO-STATE.json` | Active Facebook session cookies (Tier 1) |
-| `includes/crashFingerprinter.js` | Crash deduplication and history |
-| `includes/stealthEngineV2.js` | 10-layer human camouflage system |
-| `includes/login/` | Login, autoRelogin, accountHealthMonitor, statePersist |
+| `ZAO-ENGINE/crashFingerprinter.js` | Crash deduplication and history |
+| `ZAO-ENGINE/stealthEngineV2.js` | 10-layer human camouflage system |
+| `ZAO-ENGINE/login/` | Login, autoRelogin, accountHealthMonitor, statePersist |
 | `DB/` | Sequelize/Mongoose models and controllers |
 | `SCRIPTS/ZAO-CMDS/` | Command modules (~13 active commands) |
 | `SCRIPTS/ZAO-EVTS/` | Event handlers |
@@ -96,13 +96,14 @@ All settings live in `ZAO-SETTINGS.json`. Key sections:
 
 ## Tier System
 
-Multiple Facebook accounts (Tier 1, 2, 3) supported via `ZAO-STATE.json` + `alt.json`. Auto-fallback on login failure. Managed by `includes/login/` modules.
+Multiple Facebook accounts (Tier 1, 2, 3) supported via `ZAO-STATE.json` + `alt.json`. Auto-fallback on login failure. Managed by `ZAO-ENGINE/login/` modules.
 
 ## Notes
 
 - The bot needs a valid Facebook AppState in `ZAO-STATE.json` to connect. Without it the bot logs a login failure but the web panel still runs.
 - Port 3001 is internal (bot API). Only port 5000 is exposed externally.
-- `SCRIPTS/Old-Commands/` is preserved as an archive of legacy command modules.
+- Legacy command archives and the unused `_includes/` copy have been removed; active modules live in `ZAO-ENGINE/` and `SCRIPTS/ZAO-CMDS/`.
+- Historical entries below may refer to the old `includes/` source layout; use `ZAO-ENGINE/` for current code.
 - API keys for optional integrations (YouTube, Wolfram Alpha, weather, SimSimi, etc.) are non-fatal — the bot works without them.
 
 

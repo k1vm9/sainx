@@ -256,7 +256,7 @@ const AGENTS = {
 - Main.js → المشغّل ومراقب العمليات (watchdog)
 - ZAO.js → البوت الرئيسي + منطق الأوامر
 - ZAO-STATE.json, ZAO-STATEX.json, ZAO-STATEV.json → AppState (T1/T2/T3)
-- includes/ → مكتبات: antiSuspension, humanTyping, mqttHealthCheck, motorPersist...
+- ZAO-ENGINE/ → مكتبات: antiSuspension, humanTyping, mqttHealthCheck, motorPersist...
 - webpanel/zao-server.js → لوحة التحكم (Express، port 5000)
 
 === قالب أوامر ZAO Bot ===
@@ -389,7 +389,7 @@ Response schema:
 
 STRICT RULES — a bad fix is worse than no fix:
 1. "fixes" ONLY for files under SCRIPTS/ZAO-CMDS/ or SCRIPTS/ZAO-EVTS/
-2. NEVER fix: Main.js, ZAO.js, webpanel/, includes/, data/, *.json files
+2. NEVER fix: Main.js, ZAO.js, webpanel/, ZAO-ENGINE/, data/, *.json files
 3. NEVER fix: Facebook login errors, checkpoint errors, MQTT disconnects, network errors — these are external
 4. Only produce a fix when you can see the FULL current file content AND there is a clear syntax/runtime bug
 5. "code" must be the COMPLETE corrected file (not a snippet)

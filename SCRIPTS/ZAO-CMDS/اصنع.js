@@ -71,12 +71,12 @@ function _readBotContext() {
     parts.push('\n=== Loaded Commands ===\n' + cmdNames.join(', '));
   } catch (_) {}
 
-  // Read key includes (abbreviated)
+  // Read key engine modules (abbreviated)
   const keyFiles = [
-    'includes/listen.js',
-    'includes/liveStats.js',
-    'includes/mqttHealthCheck.js',
-    'includes/stealthEngineV2.js',
+    'ZAO-ENGINE/listen.js',
+    'ZAO-ENGINE/liveStats.js',
+    'ZAO-ENGINE/mqttHealthCheck.js',
+    'ZAO-ENGINE/stealthEngineV2.js',
   ];
   for (const rel of keyFiles) {
     try {
