@@ -140,7 +140,6 @@ function loadContextFiles(prompt) {
   if (kw('health','mqtt health','reconnect'))            addFile('ZAO-ENGINE/mqttHealthCheck.js');
   if (kw('listen','message handler','dispatch'))         addFile('ZAO-ENGINE/listen.js');
   if (kw('devcenter','dev center','github'))             addFile('ZAO-ENGINE/devCenter.js');
-  if (kw('e2ee','labyrinth','encrypt','signal'))          addFile('ZAO-ENGINE/labyrinth/index.js');
   if (kw('human sim','activity sim'))                    addFile('ZAO-ENGINE/HumanActivitySimulator.js');
 
   const fileMatches = prompt.match(/[\w./\\-]+\.(js|json|md|txt|lang)/g) || [];
@@ -263,7 +262,7 @@ async function runMultiAgentPipeline(prompt, contextFiles, cfg) {
   steps.push({ agent: 'analyst', name: PIPELINE_AGENTS.analyst.name, icon: PIPELINE_AGENTS.analyst.icon, reply: analystReply });
 
   // Step 2: Implementer
-  const SYSTEM_PROMPT_IMPL = `You are an expert Node.js developer embedded in ZAO Bot's Dev Center. ZAO Bot is a Facebook Messenger bot with stealth/anti-detection, E2EE, multi-account session management, command/event system, and an HTTP control panel.\n\nRESPOND WITH ONLY VALID JSON — no markdown fences:\n{"explanation":"Clear description","changes":[{"file":"path/relative/to/root.js","action":"modify","content":"complete new file content"}]}\nValid actions: modify, create, delete. Rules: match existing code style, minimise changes, never remove stealth/E2EE features.`;
+  const SYSTEM_PROMPT_IMPL = `You are an expert Node.js developer embedded in ZAO Bot's Dev Center. ZAO Bot is a Facebook Messenger bot with stealth/anti-detection, multi-account session management, command/event system, and an HTTP control panel.\n\nRESPOND WITH ONLY VALID JSON — no markdown fences:\n{"explanation":"Clear description","changes":[{"file":"path/relative/to/root.js","action":"modify","content":"complete new file content"}]}\nValid actions: modify, create, delete. Rules: match existing code style and minimise changes.`;
 
   const implMsgs = [
     { role: 'system', content: SYSTEM_PROMPT_IMPL },
@@ -326,7 +325,7 @@ function saveVersion(prompt, result) {
 // ─── OpenRouter ──────────────────────────────────────────────
 
 const SYSTEM_PROMPT = `You are an expert Node.js developer embedded in ZAO Bot's Dev Center.
-ZAO Bot is a Facebook Messenger bot with: stealth/anti-detection, E2EE, multi-account session management, command/event system, SQLite+MongoDB databases, and an HTTP control panel.
+ZAO Bot is a Facebook Messenger bot with: stealth/anti-detection, multi-account session management, command/event system, SQLite+MongoDB databases, and an HTTP control panel.
 
 RESPOND WITH ONLY VALID JSON — no markdown fences, no extra text:
 {
@@ -344,7 +343,7 @@ Valid actions: "modify" (existing), "create" (new file), "delete" (set content t
 Rules:
 - Match existing code style exactly (indentation, quote style, semicolons)
 - Minimise changes — only touch files that must change
-- Never remove stealth, E2EE, or session-safety features
+- Never remove stealth or session-safety features
 - Never expose credentials or session tokens in code
 - If request is unsafe or ambiguous, explain in "explanation" and return empty "changes" array`;
 

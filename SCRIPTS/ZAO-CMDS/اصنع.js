@@ -58,7 +58,6 @@ function _readBotContext() {
       humanTyping: cfg.humanTyping,
       autoLock: cfg.autoLock,
       stealthMode: cfg.stealthMode,
-      e2ee: cfg.e2ee,
       nkxModern: cfg.nkxModern,
       autoUptime: cfg.autoUptime,
     };

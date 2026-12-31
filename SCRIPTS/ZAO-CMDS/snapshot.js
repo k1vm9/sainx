@@ -25,7 +25,6 @@ const KEY_FILES = [
   'ZAO-ENGINE/listen.js',
   'ZAO-ENGINE/protection/antispam.js',
   'ZAO-ENGINE/protection/rateLimit.js',
-  'ZAO-ENGINE/labyrinth/Labyrinth.js',
 ];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

@@ -100,6 +100,7 @@ Multiple Facebook accounts (Tier 1, 2, 3) supported via `ZAO-STATE.json` + `alt.
 
 ## Notes
 
+- The ZAO Engine's E2EE/Labyrinth system and command have been removed. Historical session notes below may mention the retired feature.
 - The bot needs a valid Facebook AppState in `ZAO-STATE.json` to connect. Without it the bot logs a login failure but the web panel still runs.
 - Port 3001 is internal (bot API). Only port 5000 is exposed externally.
 - Legacy command archives and the unused `_includes/` copy have been removed; active modules live in `ZAO-ENGINE/` and `SCRIPTS/ZAO-CMDS/`.

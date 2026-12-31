@@ -202,11 +202,6 @@ module.exports.run = async function ({ api, event }) {
   lines.push(`⌨️  Human Typing : ${htCfg.enable ? '✅' : '❌'}`);
   lines.push(`   تأخير        : ${htCfg.minDelay || 800}–${htCfg.maxDelay || 4200}ms @ ${htCfg.charsPerSecond || 12}ح/ث`);
 
-  // E2EE
-  const e2Cfg = cfg.e2ee || {};
-  lines.push(`🔐 E2EE Labyrinth: ${e2Cfg.enabled ? '✅' : '❌'}`);
-  lines.push(`   تشفير تلقائي : ${e2Cfg.autoEncryptDMs ? '✅' : '❌'} | فك تشفير: ${e2Cfg.autoDecryptIncoming ? '✅' : '❌'}`);
-
   // nkxModern
   const nkCfg = cfg.nkxModern || {};
   lines.push(`🧬 NKX Modern   : ${nkCfg.enabled ? '✅' : '❌'}`);

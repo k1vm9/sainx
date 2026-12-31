@@ -17,7 +17,6 @@
 8. [Session & Cookie Management](#8-session--cookie-management)
 9. [Anti-Suspension Engine](#9-anti-suspension-engine)
 10. [MQTT Health & Watchdog](#10-mqtt-health--watchdog)
-11. [E2EE / Labyrinth](#11-e2ee--labyrinth)
 12. [Web Panel (zao-server.js)](#12-web-panel-zao-serverjs)
 13. [Instagram Bot (INSTA.js)](#13-instagram-bot-instajs)
 14. [DevHub AI Agents](#14-devhub-ai-agents)
@@ -38,7 +37,6 @@ ZAO is a multi-account Facebook Messenger chatbot with:
 - A **real-time web admin panel** (Express SSR on port 5000, 13 tabs)
 - An **Instagram bot** running in parallel (INSTA.js, port 3002)
 - **5-tier account failover** (5 Facebook AppState cookie files)
-- **End-to-end encryption** via Signal Protocol / Double Ratchet (Labyrinth)
 - **Anti-suspension stealth engine** (typing simulation, UA rotation, presence cycling)
 - **AI DevHub** with 5 specialized agents powered by OpenRouter
 - ~60+ active commands across Arabic and English
@@ -435,10 +433,6 @@ Subcommands:
   - `nickProtect` — enable/disable nickname protection per thread
   - Also generates a typed log of all recent command invocations
 
-#### `e2ee` — Perm 2
-- E2EE session management (full detail in Section 11).
-- Subcommands: `status`, `bundle`, `handshake <msg>`, `send <msg>`, `pinmsg <msg>`, `pin set/clear [pin]`, `autoencrypt on/off`, `verify`, `selftest`, `diagnose`, `drop`, `list`, `import <bundle>`
-
 ---
 
 ### ENTERTAINMENT & TOOLS
@@ -582,11 +576,10 @@ For every incoming event:
 1. **Hash guard** (`msgHashGuard`): Deduplicates messages by computing `sha256(threadID + senderID + body)`. Drops duplicates within a 30s window.
 2. **Rate limiter check** (`EnhancedRateLimiter`): Per-thread burst detection. If rate limit exceeded, queues message for later or drops silently.
 3. **RAW trace** (dev-only): If `DEBUG_RAW=1` env var or `global.config.debugRaw === true`, logs the raw event object.
-4. **Labyrinth decrypt**: If body starts with `🔐ZAO|` or `🔒E2EE:`, attempts decryption before passing to command handler.
-5. **Auto-seen**: Queues a "mark as read" action with random jitter.
-6. **Stealth engine**: Calls `_stealthEngine.handleIncoming(threadID)` to record activity for typing simulation calibration.
-7. **Command dispatch**: Calls `handleCommand(event, api)`.
-8. **Event dispatch**: Calls the matching event handler from `global.client.events`.
+4. **Auto-seen**: Queues a "mark as read" action with random jitter.
+5. **Stealth engine**: Calls `_stealthEngine.handleIncoming(threadID)` to record activity for typing simulation calibration.
+6. **Command dispatch**: Calls `handleCommand(event, api)`.
+7. **Event dispatch**: Calls the matching event handler from `global.client.events`.
 
 ### Key Event Handlers
 
@@ -831,54 +824,6 @@ Patches the `@neoaz07/nkxfca` API client to handle auth errors:
 
 ---
 
-## 11. E2EE / LABYRINTH
-
-Full Signal Protocol implementation in `includes/labyrinth/Labyrinth.js`.
-
-### Protocol
-
-- **Key Exchange**: X3DH (Extended Triple Diffie-Hellman)
-- **Message Encryption**: Double Ratchet (forward secrecy + break-in recovery)
-- **Legacy fallback**: AES-256-CBC with a PIN-derived key (for users who haven't completed X3DH)
-
-### Wire Format
-
-```
-Signal:   🔐ZAO|<base64-encoded-JSON>
-Legacy:   🔒E2EE:<base64>
-```
-
-The emoji prefix allows the listener to identify encrypted messages before attempting Base64 decode.
-
-### Session State
-
-Per-thread session stored in `data/labyrinth-{threadID}.json`:
-```json
-{
-  "ratchetState": { ... },
-  "identityKey": "...",
-  "sessionTs": 1234567890
-}
-```
-
-### Commands (via `e2ee` command)
-
-| Subcommand | Action |
-|-----------|--------|
-| `bundle` | Share your public key bundle (identity + signed prekey) |
-| `handshake <bundle>` | Complete X3DH with a recipient's bundle |
-| `send <msg>` | Send an encrypted message |
-| `verify` | Verify the current session's safety number |
-| `selftest` | Encrypt and decrypt a test message locally |
-| `diagnose` | Check session health (ratchet state, message counters) |
-| `drop` | End the E2EE session (clear local ratchet state) |
-| `list` | List active E2EE sessions |
-| `autoencrypt on/off` | Toggle: all outgoing messages automatically encrypted |
-| `pin set [pin]` / `pin clear` | Set/clear a PIN for AES-256 fallback mode |
-| `import <bundle>` | Import a pre-shared bundle (offline key exchange) |
-
----
-
 ## 12. WEB PANEL (zao-server.js)
 
 Express SSR panel on port 5000. Auth: session-cookie middleware. Password via `PANEL_PASSWORD` env var (default: `SainxSain`).
@@ -1073,9 +1018,6 @@ data/
 
   lock-state.json
     { locked: false, lockedAt: 0, attempts: [] }
-
-  labyrinth-[threadID].json
-    { ratchetState: {...}, identityKey: "...", sessionTs: ms }
 
   reminders.json (optional)
     [ { uid, threadID, fireAt: ms, message: "..." }, ... ]

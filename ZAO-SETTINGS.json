@@ -171,21 +171,12 @@
     "enableWarmup": true,
     "warmupMinutes": 25,
     "enableCircuitBreaker": true,
-    "enableE2EE": true,
     "postSafeGuard": true,
     "enableTypingWrap": true,
     "maxSendConcurrency": 2,
     "sendWindowMs": 60000,
     "sendWindowLimit": 12,
     "sqliteCacheFile": "cache/nkx-cache.json"
-  },
-  "e2ee": {
-    "enabled": true,
-    "autoEncryptDMs": true,
-    "autoDecryptIncoming": true,
-    "keyFile": "data/e2ee-keys.json",
-    "announcePublicKey": true,
-    "_note": "X25519 ECDH + HKDF + AES-256-GCM end-to-end encryption. Set nkxModern.enableE2EE=true to activate. autoEncryptDMs encrypts outgoing messages when a peer key is registered. autoDecryptIncoming transparently decrypts .NKX-E2EE| messages before commands see them. keyFile stores the bot key pair and all peer keys across restarts."
   },
   "stealthMode": {
     "enabled": true,
@@ -345,14 +336,6 @@
     "notiMinIntervalMin": 90,
     "notiMaxIntervalMin": 200,
     "_note": "[ANTI-DETECT] Increased ping interval to 40-80 min (was 10-25). Facebook detects bots that make uniform HTTP page requests every 10-25 min. Human users check every 1-3 hours. Notification visits also stretched to avoid GraphQL fingerprinting."
-  },
-  "labyrinth": {
-    "enabled": true,
-    "autoInitOnBoot": true,
-    "keyFile": "data/labyrinth-keys.json",
-    "bundleAnnounceOnBoot": false,
-    "pinSecret": "",
-    "_note": "إعدادات نظام التشفير E2EE (Signal/X3DH/Double Ratchet). enabled=true لتفعيله تلقائياً عند الإقلاع. keyFile يخزن المفاتيح. استخدم أمر .e2ee bundle لمشاركة مفتاحك العام، و.e2ee handshake لتبادل المفاتيح مع الطرف الآخر."
   },
   "motorSafeSend": {
     "hardMinMs": 5000,

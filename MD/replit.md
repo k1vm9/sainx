@@ -23,7 +23,7 @@
 - `SCRIPTS/ZAO-EVTS/` — event handlers
 - `webpanel/zao-server.js` — Express SSR panel (12 tabs)
 - `webpanel/zao-devhub.js` — AI DevHub (5 agents)
-- `ZAO-ENGINE/` — core library: login, labyrinth (E2EE), protection, utils
+- `ZAO-ENGINE/` — core library: login, protection, and utilities
 - `DB/` — Sequelize/Mongoose models and controllers
 - `ZAO-SETTINGS.json` — all bot configuration (source of truth)
 - `ZAO-STATE.json` — active Facebook session cookies (tier 1)
@@ -41,7 +41,6 @@
 - Facebook Messenger chatbot responding to ~13 active commands + **Instagram bot** (ZAO-INSTA) running in parallel
 - Real-time web admin panel with 13 Facebook tabs + **ZAO-INSTA sub-panel** (4 pages: overview, threads, commands, settings)
 - Anti-suspension stealth engine (human typing simulation, user-agent rotation, read receipt randomization)
-- End-to-end encryption support via Labyrinth (Signal Protocol / Double Ratchet)
 - MQTT health monitoring with backoff-based reconnection and auto-restart
 - Persistent restart counter and restart history (last 3) stored in `data/restart-stats.json` and `data/restart-history.json`
 - System uptime tracked from first boot in `data/first-start.json` — survives panel/bot restarts

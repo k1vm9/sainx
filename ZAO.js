@@ -2738,19 +2738,6 @@ async function onBot({ models }) {
   try { require('./ZAO-ENGINE/commandErrorBudget'); } catch (_) {}
   try { require('./ZAO-ENGINE/stealthEngineV2').start(_api); } catch (_) {}
 
-  // ── تشغيل نظام التشفير E2EE (Labyrinth / Signal / Double Ratchet) ──────────
-  try {
-    const labyrinthCfg = global.config?.labyrinth;
-    if (labyrinthCfg?.enabled !== false) {
-      const labyrinth = require('./ZAO-ENGINE/labyrinth');
-      if (labyrinth && typeof labyrinth.init === 'function') {
-        await labyrinth.init(_api);
-        logger.log([{ message: '[ E2EE ]: ', color: ['red', 'cyan'] }, { message: 'Labyrinth E2EE initialized ✓ (X3DH / Double Ratchet)', color: 'white' }]);
-      }
-    }
-  } catch (_labErr) {
-    logger.log([{ message: '[ E2EE ]: ', color: ['red', 'cyan'] }, { message: 'Labyrinth init skipped: ' + (_labErr.message || _labErr), color: 'yellow' }]);
-  }
   // [PROTECT] Cookie snapshot ring — capture an initial snapshot from the
   // freshly-loaded live state so the watchdog has a known-good restore point
   // even if the bot dies before the first periodic save.

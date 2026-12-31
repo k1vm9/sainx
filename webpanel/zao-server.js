@@ -84,7 +84,7 @@ function getUptime(startMs) {
 
 function colorLog(line) {
   const esc = htmlEscape(line);
-  if (/\[\s*PROTECT\s*\]|\[\s*ZAO\s*\]|\[\s*WATCHDOG\s*\]|\[\s*STEALTH\s*\]|\[\s*HEALTH\s*\]|\[\s*SESSION\s*\]|\[\s*SYNC\s*\]|\[\s*LABYRINTH\s*\]|📌|INFO|MQTT|MOTOR|RECONNECT/.test(line)) return `<span class="log-info">${esc}</span>`;
+  if (/\[\s*PROTECT\s*\]|\[\s*ZAO\s*\]|\[\s*WATCHDOG\s*\]|\[\s*STEALTH\s*\]|\[\s*HEALTH\s*\]|\[\s*SESSION\s*\]|\[\s*SYNC\s*\]|📌|INFO|MQTT|MOTOR|RECONNECT/.test(line)) return `<span class="log-info">${esc}</span>`;
   if (/❌|\bERROR\b/.test(line))             return `<span class="log-error">${esc}</span>`;
   if (/⚠️|\bWARN\b/.test(line))              return `<span class="log-warn">${esc}</span>`;
   if (/✅|SUCCESS|connected/.test(line))     return `<span class="log-ok">${esc}</span>`;
@@ -2220,7 +2220,7 @@ function _classify(text){
   if(/❌|\\bERROR\\b|\\bError\\b/.test(text))return'log-error';
   if(/⚠️|\\bWARN\\b/.test(text))return'log-warn';
   if(/✅|SUCCESS|connected/.test(text))return'log-ok';
-  if(/\\[\\s*ZAO\\s*\\]|\\[\\s*WATCHDOG\\s*\\]|\\[\\s*PROTECT\\s*\\]|\\[\\s*STEALTH\\s*\\]|\\[\\s*HEALTH\\s*\\]|\\[\\s*SESSION\\s*\\]|\\[\\s*SYNC\\s*\\]|\\[\\s*LABYRINTH\\s*\\]|MQTT|MOTOR|RECONNECT|📌/.test(text))return'log-info';
+  if(/\\[\\s*ZAO\\s*\\]|\\[\\s*WATCHDOG\\s*\\]|\\[\\s*PROTECT\\s*\\]|\\[\\s*STEALTH\\s*\\]|\\[\\s*HEALTH\\s*\\]|\\[\\s*SESSION\\s*\\]|\\[\\s*SYNC\\s*\\]|MQTT|MOTOR|RECONNECT|📌/.test(text))return'log-info';
   if(/\\[Login\\]|\\[FCA-DIAG\\]|\\[PATCH\\]|\\[DIAG\\]|Tier \\d|AppState|loginHelper/.test(text))return'log-info';
   return'log-dim';
 }

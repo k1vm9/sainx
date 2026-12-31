@@ -1,5 +1,7 @@
 # ZAO Bot — Bug & Flow Scan Report
 > Generated: June 2026 | Covers: ZAO.js, ZAO-SETTINGS.json, includes/, SCRIPTS/ZAO-CMDS/, SCRIPTS/ZAO-EVTS/, webpanel/
+>
+> Historical audit: the E2EE/Labyrinth feature referenced below has been removed from the current engine.
 
 ---
 
@@ -24,7 +26,6 @@
 
 | ID | File | Risk | Recommendation |
 |----|------|------|----------------|
-| R01 | `includes/labyrinth/Labyrinth.js` | Double-Ratchet state serialized to `data/labyrinth-*.json` without file locking — concurrent writes can corrupt the ratchet state and permanently break E2EE sessions | Replace with `atomicWriteJsonSync` from `utils/atomicWrite.js` |
 | R02 | `ZAO.js` (login flow) | Emalogin forces a specific tier without fallback; if that tier cookie expires AND all other tiers also fail, the 3-minute retry loop fires but doesn't reset `BOT_TIER` env | Add tier-reset guard inside the retry loop |
 | R03 | `includes/antiSuspension.js` | `getStatus()` method referenced by `AntiDetectionEnhanced.js` — if `antiSuspension` module is replaced or renamed, `AntiDetectionEnhanced` silently returns `{}` for the status block (no visible crash but misleading panel data) | Add explicit `module.exports.getStatus` to antiSuspension.js |
 | R04 | `SCRIPTS/ZAO-CMDS/ai.js` | OpenRouter API key is **hardcoded** as a fallback string in source (`sk-or-v1-...`). This exposes the key in the repo. | Move to `process.env.OPENROUTER_API_KEY` only; read from devhub-openrouter.json via the DevHub settings path, never from source code |
@@ -49,7 +50,6 @@
 | L02 | `SCRIPTS/ZAO-CMDS/uptime.js` | Registers Roboto fonts on every command call unless `fontsRegistered` flag is set; flag is module-level but is reset if the module is re-required after hot-reload |
 | L03 | `data/restart-history.json` | Capped at 3 entries but uses `splice(0,1)` on a freshly-read array — if file is corrupted/empty, splice call throws and restarts are not tracked |
 | L04 | `includes/humanTyping.js` | `nightModeMultiplier` applies between 22:00–06:00 UTC but the bot's user timezone isn't factored in — off by several hours for non-UTC operators |
-| L05 | `SCRIPTS/ZAO-CMDS/e2ee.js` | `_parseWire` silently returns `null` on any decode failure, producing a confusing "message not understood" reply with no diagnostic info in logs |
 | L06 | `includes/EnhancedRateLimiter.js` | Thread-level rate limiter stores entries in a plain `Map` with no TTL eviction for idle threads — memory grows unbounded in long-running sessions with many unique threads |
 
 ---
@@ -111,16 +111,6 @@ engine.js / motor2.js / صورة.js commands start a per-thread loop:
 
 **Improvement**: Add persistence of active motors to `data/motor-state.json` so they survive bot restarts.
 
-### 3E — E2EE (Labyrinth) Session Flow
-```
-e2ee bundle → X3DH key exchange → Double Ratchet established
-  Encrypted messages: prefixed with 🔐ZAO| or 🔒E2EE:
-  Ratchet state stored in data/labyrinth-{threadID}.json
-  PIN passive mode: fallback encrypt with PIN-derived AES-256 key
-
-Known weakness: ratchet JSON file written without atomicWrite (R01)
-```
-
 ### 3F — Web Panel Auth Flow
 ```
 GET /login → render login form
@@ -140,7 +130,6 @@ POST /logout → destroys session
 - [ ] `atomicWriteJsonSync` in `warn.js`, `ban.js` (currently plain writeFileSync)
 - [ ] Login brute-force rate limiting (no throttle on `POST /login`)
 - [ ] Motor state persistence across restarts (`data/motor-state.json`)
-- [ ] Labyrinth ratchet file atomic writes
 - [ ] `nameLocks.getLocks()` → return copy, not reference
 - [ ] `keepAlive.js` debounce timer `unref()`
 - [ ] OpenRouter key out of source code (move to env/settings file only)

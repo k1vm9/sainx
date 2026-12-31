@@ -358,15 +358,7 @@ async function forceTierSwitch(api, reason) {
     } catch (_) {}
     // Lock the flag so no new relogin attempt can start during the exit window
     isAttempting = true;
-    setTimeout(async () => {
-      // Flush Labyrinth E2EE key store before exit to prevent partial-write
-      // corruption (KeyStore._flush is async; give it a chance to complete).
-      try {
-        const _lab = global._labyrinth;
-        if (_lab && _lab.keyStore && typeof _lab.keyStore._flush === 'function') {
-          await _lab.keyStore._flush();
-        }
-      } catch (_) {}
+    setTimeout(() => {
       process.exit(0);
     }, RESTART_DELAY);
     return true;
@@ -523,15 +515,7 @@ async function autoRelogin(api, reason) {
 
     // Lock the flag so no new relogin attempt can start during the exit window
     isAttempting = true;
-    setTimeout(async () => {
-      // Flush Labyrinth E2EE key store before exit to prevent partial-write
-      // corruption (KeyStore._flush is async; give it a chance to complete).
-      try {
-        const _lab = global._labyrinth;
-        if (_lab && _lab.keyStore && typeof _lab.keyStore._flush === 'function') {
-          await _lab.keyStore._flush();
-        }
-      } catch (_) {}
+    setTimeout(() => {
       process.exit(0);
     }, RESTART_DELAY);
     return true;
